@@ -152,8 +152,7 @@ public class FlexReportsService {
             File file = new File(userHome + "/FLEX_TRADES_" + flexTradesResponse.getReferenceCode() + ".csv");
             FileUtils.write(file, flexTradesQuery, CharsetNames.CS_UTF8);
             var csvImportResult = optionService.saveCSV(flexTradesQuery);
-            //int dataFixRecords = optionService.dataFix();
-            int dataFixRecords = 0;
+            int dataFixRecords = optionService.dataFix();
             // Update entity with monitoring fields
             FlexStatementResponseEntity entity = flexStatementResponseRepository.findByReferenceCode(flexTradesResponse.getReferenceCode());
             if (entity != null) {
