@@ -73,7 +73,7 @@ public class ScheduledJobsService {
      * @return Status string: "{csvRecords}/{dataFixRecords}/{counter}" on success
      *         or "WAITING_FOR REPORT /{counter}" if still waiting for API response
      */
-    @Scheduled(fixedDelay = 360, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = 180, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public String importFlexTrades() {
         long startTime = System.currentTimeMillis();
         try {
@@ -103,7 +103,7 @@ public class ScheduledJobsService {
      * @return Status string: "{records}/{counter}" on success
      *         or "WAITING_FOR REPORT /{counter}" if still waiting for API response
      */
-    @Scheduled(fixedDelay = 360, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = 180, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public String importFlexNetAssetValue() {
         long startTime = System.currentTimeMillis();
         try {
@@ -133,7 +133,7 @@ public class ScheduledJobsService {
      * @return Status string: "{records}/0" on success
      *         or "WAITING_FOR REPORT /{counter}" if still waiting for API response
      */
-    @Scheduled(fixedDelay = 360, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = 180, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public String importFlexOpenPositions() {
         long startTime = System.currentTimeMillis();
         try {
@@ -195,7 +195,7 @@ public class ScheduledJobsService {
      * Performance: Typically 20-50 instruments refreshed (~5-10 seconds)
      * API Rate Limit: Alpaca Assets API allows 200 requests/minute (well below limit)
      */
-    @Scheduled(fixedDelay = 720, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = 360, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public void refreshAlpacaAssets() {
         long startTime = System.currentTimeMillis();
         try {
@@ -230,7 +230,7 @@ public class ScheduledJobsService {
      *
      * Returns: Summary string "{processed}/{newRecords}/{failures}"
      */
-    @Scheduled(fixedDelay = 720, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = 360, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public void refreshEarningsData() {
         long startTime = System.currentTimeMillis();
         try {
