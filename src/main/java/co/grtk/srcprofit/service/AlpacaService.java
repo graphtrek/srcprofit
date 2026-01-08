@@ -178,7 +178,7 @@ public class AlpacaService {
                 saveAssetMetadata(assetDto, instrument);
                 instrumentRepository.save(instrument);
                 refreshedCount++;
-                log.info("Refreshed Alpaca metadata for ticker: {}", instrument.getTicker());
+                log.debug("Refreshed Alpaca metadata for ticker: {}", instrument.getTicker());
             } catch (Exception e) {
                 log.warn("Failed to refresh Alpaca metadata for ticker {}: {}",
                         instrument.getTicker(), e.getMessage());
@@ -186,7 +186,7 @@ public class AlpacaService {
             }
         }
 
-        log.debug("Completed Alpaca asset metadata refresh: {} of {} successful",
+        log.info("Completed Alpaca asset metadata refresh: {} of {} successful",
                 refreshedCount, staleInstruments.size());
         return refreshedCount;
     }

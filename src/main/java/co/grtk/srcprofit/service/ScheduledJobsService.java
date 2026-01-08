@@ -77,7 +77,7 @@ public class ScheduledJobsService {
     public String importFlexTrades() {
         long startTime = System.currentTimeMillis();
         try {
-            log.debug("ScheduledJobsService: Starting importFlexTrades() job");
+            log.info("ScheduledJobsService: Starting importFlexTrades() job");
             String result = flexReportsService.importFlexTrades();
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.info("ScheduledJobsService: Completed importFlexTrades() in {}ms with result: {}", elapsedTime, result);
