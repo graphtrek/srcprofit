@@ -93,13 +93,12 @@ class FlexReportsServiceTest {
         when(ibkrService.getFlexWebServiceGetStatement(anyString(), eq("TEST-REF-001")))
                 .thenReturn("CSV,CONTENT,HERE");
         when(optionService.saveCSV("CSV,CONTENT,HERE")).thenReturn(testTradesResult);
-        when(optionService.dataFix()).thenReturn(3);
         when(flexStatementResponseRepository.findByReferenceCode("TEST-REF-001")).thenReturn(testEntity);
 
         // Execute
         flexReportsService.importFlexTrades();
 
-        // Verify all three counts in the final update call
+        // Verify all counts in the final update call
         ArgumentCaptor<FlexStatementResponseEntity> captor = ArgumentCaptor.forClass(FlexStatementResponseEntity.class);
         verify(flexStatementResponseRepository, atLeast(2)).save(captor.capture());
 
@@ -107,7 +106,6 @@ class FlexReportsServiceTest {
         assertThat(lastSaved.getCsvRecordsCount()).isEqualTo(90);
         assertThat(lastSaved.getCsvFailedRecordsCount()).isEqualTo(5);
         assertThat(lastSaved.getCsvSkippedRecordsCount()).isEqualTo(5);
-        assertThat(lastSaved.getDataFixRecordsCount()).isEqualTo(3);
     }
 
     /**
@@ -130,7 +128,6 @@ class FlexReportsServiceTest {
         when(ibkrService.getFlexWebServiceGetStatement(anyString(), eq("TEST-REF-002")))
                 .thenReturn("CSV,CONTENT,HERE");
         when(optionService.saveCSV("CSV,CONTENT,HERE")).thenReturn(perfectResult);
-        when(optionService.dataFix()).thenReturn(0);
         when(flexStatementResponseRepository.findByReferenceCode("TEST-REF-002")).thenReturn(testEntity);
 
         // Execute
@@ -184,9 +181,6 @@ class FlexReportsServiceTest {
         assertThat(lastSaved.getCsvSkippedRecordsCount())
                 .as("NAV imports should set skipped records to 0")
                 .isEqualTo(0);
-        assertThat(lastSaved.getDataFixRecordsCount())
-                .as("NAV imports should set dataFix records to null")
-                .isNull();
     }
 
     /**
@@ -209,7 +203,6 @@ class FlexReportsServiceTest {
         when(ibkrService.getFlexWebServiceGetStatement(anyString(), eq("TEST-REF-003")))
                 .thenReturn("CSV,CONTENT,HERE");
         when(optionService.saveCSV("CSV,CONTENT,HERE")).thenReturn(poorResult);
-        when(optionService.dataFix()).thenReturn(0);
         when(flexStatementResponseRepository.findByReferenceCode("TEST-REF-003")).thenReturn(testEntity);
 
         // Execute
@@ -239,7 +232,6 @@ class FlexReportsServiceTest {
         when(ibkrService.getFlexWebServiceGetStatement(anyString(), eq("TEST-REF-004")))
                 .thenReturn("CSV,CONTENT,HERE");
         when(optionService.saveCSV("CSV,CONTENT,HERE")).thenReturn(testTradesResult);
-        when(optionService.dataFix()).thenReturn(3);
         when(flexStatementResponseRepository.findByReferenceCode("TEST-REF-004")).thenReturn(null);
 
         // Execute: Should not throw even though entity is null
@@ -252,38 +244,7 @@ class FlexReportsServiceTest {
         verify(flexStatementResponseRepository, times(1)).save(captor.capture());
 
         // Verify the return value contains the expected data
-        assertThat(result).contains("90/3/5");
-    }
-
-    /**
-     * Test 9: importFlexTrades preserves data fix records count
-     * Verifies that dataFixRecordsCount is correctly set along with the new counts
-     */
-    @Test
-    @DisplayName("importFlexTrades preserves data fix records count")
-    void testImportFlexTradesPreservesDataFixCount() throws InterruptedException {
-        // Setup
-        when(environment.getProperty("IBKR_FLEX_TRADES_ID")).thenReturn("TEST_QUERY_ID");
-        when(ibkrService.getFlexWebServiceSendRequest("TEST_QUERY_ID"))
-                .thenReturn(createMockFlexResponse("TEST-REF-005"));
-        when(ibkrService.getFlexWebServiceGetStatement(anyString(), eq("TEST-REF-005")))
-                .thenReturn("CSV,CONTENT,HERE");
-        when(optionService.saveCSV("CSV,CONTENT,HERE")).thenReturn(testTradesResult);
-        when(optionService.dataFix()).thenReturn(7); // 7 records fixed
-        when(flexStatementResponseRepository.findByReferenceCode("TEST-REF-005")).thenReturn(testEntity);
-
-        // Execute
-        flexReportsService.importFlexTrades();
-
-        // Verify all four counts are present
-        ArgumentCaptor<FlexStatementResponseEntity> captor = ArgumentCaptor.forClass(FlexStatementResponseEntity.class);
-        verify(flexStatementResponseRepository, atLeast(2)).save(captor.capture());
-
-        FlexStatementResponseEntity lastSaved = captor.getValue();
-        assertThat(lastSaved.getCsvRecordsCount()).isEqualTo(90);
-        assertThat(lastSaved.getCsvFailedRecordsCount()).isEqualTo(5);
-        assertThat(lastSaved.getCsvSkippedRecordsCount()).isEqualTo(5);
-        assertThat(lastSaved.getDataFixRecordsCount()).isEqualTo(7);
+        assertThat(result).contains("90/5");
     }
 
     // Helper method to create mock FlexStatementResponse

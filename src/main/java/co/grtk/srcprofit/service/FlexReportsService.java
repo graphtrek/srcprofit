@@ -27,7 +27,6 @@ import java.util.List;
  * 4. GetStatement - Retrieves generated CSV report using reference code
  * 5. File Write - Saves CSV to local filesystem
  * 6. CSV Parsing - Parses CSV and saves to database
- * 7. Data Cleanup - Removes orphaned records
  *
  * Transaction Management:
  * - Both import methods are @Transactional
@@ -117,7 +116,6 @@ public class FlexReportsService {
      * 4. Calls FLEX GetStatement API to retrieve CSV
      * 5. Writes CSV to file: ~/FLEX_TRADES_{referenceCode}.csv
      * 6. Parses CSV and saves trades to database (OptionService)
-     * 7. Runs data cleanup to remove orphaned records (OptionService.dataFix)
      *
      * Transactional:
      * - Entire workflow is atomic (API call + metadata + CSV parsing)
@@ -126,7 +124,7 @@ public class FlexReportsService {
      * Environment Variables Required:
      * - IBKR_FLEX_TRADES_ID: Query ID for trades report
      *
-     * @return Success: "{csvRecords}/{dataFixRecords}/0" (e.g., "42/3/0")
+     * @return Success: "{successfulRecords}/{failedRecords}" (e.g., "42/0")
      * @throws RuntimeException if API call fails or CSV parsing fails
      */
     @Transactional
@@ -152,7 +150,6 @@ public class FlexReportsService {
             File file = new File(userHome + "/FLEX_TRADES_" + flexTradesResponse.getReferenceCode() + ".csv");
             FileUtils.write(file, flexTradesQuery, CharsetNames.CS_UTF8);
             var csvImportResult = optionService.saveCSV(flexTradesQuery);
-            int dataFixRecords = optionService.dataFix();
             // Update entity with monitoring fields
             FlexStatementResponseEntity entity = flexStatementResponseRepository.findByReferenceCode(flexTradesResponse.getReferenceCode());
             if (entity != null) {
@@ -160,16 +157,15 @@ public class FlexReportsService {
                 entity.setCsvRecordsCount(csvImportResult.getSuccessfulRecords());
                 entity.setCsvFailedRecordsCount(csvImportResult.getFailedRecords());
                 entity.setCsvSkippedRecordsCount(csvImportResult.getSkippedRecords());
-                entity.setDataFixRecordsCount(dataFixRecords);
                 flexStatementResponseRepository.save(entity);
-                log.debug("Updated FlexStatementResponse with monitoring fields: successful={}, failed={}, skipped={}, dataFixRecords={}, csvFilePath={}",
+                log.debug("Updated FlexStatementResponse with monitoring fields: successful={}, failed={}, skipped={}, csvFilePath={}",
                         csvImportResult.getSuccessfulRecords(), csvImportResult.getFailedRecords(),
-                        csvImportResult.getSkippedRecords(), dataFixRecords, file.getAbsolutePath());
+                        csvImportResult.getSkippedRecords(), file.getAbsolutePath());
             }
 
             long elapsed = System.currentTimeMillis() - start;
             log.debug("importFlexTrades file {} written elapsed:{}", file.getAbsolutePath(), elapsed);
-            return csvImportResult.getSuccessfulRecords() + "/" + dataFixRecords + "/" + csvImportResult.getFailedRecords();
+            return csvImportResult.getSuccessfulRecords() + "/" + csvImportResult.getFailedRecords();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException("Interrupted while waiting for FLEX report", e);

@@ -395,7 +395,7 @@ public class OptionService {
     }
 
     public void calculatePosition(PositionDto positionDto, List<PositionDto> openPositions, List<PositionDto> closedPositions) {
-        log.info("calculatePosition openPositions:{}, closedPositions:{}",openPositions.size(), closedPositions.size());
+        log.debug("calculatePosition openPositions:{}, closedPositions:{}",openPositions.size(), closedPositions.size());
         double realizedProfitOrLoss = 0.0;
         double collectedPremium = 0.0;
         double openPositionsTradePrice = 0.0;
@@ -879,34 +879,4 @@ public class OptionService {
         }
     }
 
-    @Transactional
-    public int dataFix(){
-        int rowCount = 0;
-        List<OptionEntity> options =  optionRepository.findAll();
-        List<OptionEntity> closedOptions = optionRepository.findAllClosed();
-        List<OptionEntity> openOptions = optionRepository.findAllOpen(LocalDate.now());
-
-        for (OptionEntity optionEntity : options) {
-            boolean toDelete = false;
-            List<OptionEntity> closedPairs = closedOptions.stream().filter(o -> o.getConid().equals(optionEntity.getConid())).toList();
-            List<OptionEntity> openPairs = openOptions.stream().filter(o -> o.getConid().equals(optionEntity.getConid())).toList();
-
-            if (closedPairs.isEmpty() && openPairs.isEmpty())
-                toDelete = true;
-
-            if(toDelete) {
-                log.warn("DataFix no pairs found for id:{}, symbol:{} conid:{} code:{} status:{} price:{} qty:{}",
-                        optionEntity.getId(),
-                        optionEntity.getTicker(),
-                        optionEntity.getConid(),
-                        optionEntity.getCode(),
-                        optionEntity.getStatus(),
-                        optionEntity.getTradePrice(),
-                        optionEntity.getQuantity());
-                optionRepository.delete(optionEntity);
-                rowCount++;
-            }
-        }
-        return rowCount;
-    }
 }

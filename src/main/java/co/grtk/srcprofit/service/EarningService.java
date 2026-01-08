@@ -117,7 +117,7 @@ public class EarningService {
                     }
 
                     earningRepository.save(earningEntity);
-                    log.info("rowCount:{} symbol:{} reportDate:{} estimate:{}",rowCount, symbol, reportDate, estimate);
+                    log.debug("rowCount:{} symbol:{} reportDate:{} estimate:{}",rowCount, symbol, reportDate, estimate);
                 }
             }
             return rowCount;

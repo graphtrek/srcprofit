@@ -85,7 +85,8 @@ public class ScheduledJobsService {
         } catch (Exception e) {
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.error("ScheduledJobsService: importFlexTrades() failed after {}ms - {}", elapsedTime, e.getMessage(), e);
-            throw new RuntimeException("importFlexTrades job failed", e);
+            log.info("ScheduledJobsService: Flex Trades refresh will retry on next schedule");
+            return "TRADES IMPORT FAILED";
         }
     }
 
@@ -115,7 +116,8 @@ public class ScheduledJobsService {
         } catch (Exception e) {
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.error("ScheduledJobsService: importFlexNetAssetValue() failed after {}ms - {}", elapsedTime, e.getMessage(), e);
-            throw new RuntimeException("importFlexNetAssetValue job failed", e);
+            log.info("ScheduledJobsService: Net Asset Values refresh will retry on next schedule");
+            return "NAV IMPORT FAILED";
         }
     }
 
@@ -137,7 +139,7 @@ public class ScheduledJobsService {
     public String importFlexOpenPositions() {
         long startTime = System.currentTimeMillis();
         try {
-            log.debug("ScheduledJobsService: Starting importFlexOpenPositions() job");
+            log.info("ScheduledJobsService: Starting importFlexOpenPositions() job");
             String result = flexReportsService.importFlexOpenPositions();
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.info("ScheduledJobsService: Completed importFlexOpenPositions() in {}ms with result: {}", elapsedTime, result);
@@ -145,7 +147,8 @@ public class ScheduledJobsService {
         } catch (Exception e) {
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.error("ScheduledJobsService: importFlexOpenPositions() failed after {}ms - {}", elapsedTime, e.getMessage(), e);
-            throw new RuntimeException("importFlexOpenPositions job failed", e);
+            log.info("ScheduledJobsService: Open Positions refresh will retry on next schedule");
+            return "OPEN POSITIONS IMPORT FAILED";
         }
     }
 
@@ -165,15 +168,14 @@ public class ScheduledJobsService {
     public void refreshMarketData() {
         long startTime = System.currentTimeMillis();
         try {
-            log.debug("ScheduledJobsService: Starting refreshMarketData() job");
+            log.info("ScheduledJobsService: Starting refreshMarketData() job");
             marketDataService.refreshAlpacaMarketData();
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.info("ScheduledJobsService: Completed refreshMarketData() in {}ms", elapsedTime);
         } catch (Exception e) {
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.error("ScheduledJobsService: refreshMarketData() failed after {}ms - {}", elapsedTime, e.getMessage(), e);
-            // Don't rethrow - market data refresh failures shouldn't crash the app
-            log.debug("ScheduledJobsService: Market data refresh will retry on next schedule");
+            log.info("ScheduledJobsService: Market data refresh will retry on next schedule");
         }
     }
 
@@ -199,7 +201,7 @@ public class ScheduledJobsService {
     public void refreshAlpacaAssets() {
         long startTime = System.currentTimeMillis();
         try {
-            log.debug("ScheduledJobsService: Starting refreshAlpacaAssets() job");
+            log.info("ScheduledJobsService: Starting refreshAlpacaAssets() job");
             int refreshedCount = alpacaService.refreshStaleAssetMetadata();
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.info("ScheduledJobsService: Completed refreshAlpacaAssets() in {}ms, refreshed {} instruments",
@@ -208,7 +210,7 @@ public class ScheduledJobsService {
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.error("ScheduledJobsService: refreshAlpacaAssets() failed after {}ms - {}",
                     elapsedTime, e.getMessage(), e);
-            log.debug("ScheduledJobsService: Asset refresh will retry on next schedule");
+            log.info("ScheduledJobsService: Asset refresh will retry on next schedule");
         }
     }
 
@@ -234,7 +236,7 @@ public class ScheduledJobsService {
     public void refreshEarningsData() {
         long startTime = System.currentTimeMillis();
         try {
-            log.debug("ScheduledJobsService: Starting refreshEarningsData() job");
+            log.info("ScheduledJobsService: Starting refreshEarningsData() job");
             String result = earningService.refreshEarningsDataForAllInstruments();
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.info("ScheduledJobsService: Completed refreshEarningsData() in {}ms with result: {}",
@@ -243,7 +245,7 @@ public class ScheduledJobsService {
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.error("ScheduledJobsService: refreshEarningsData() failed after {}ms - {}",
                     elapsedTime, e.getMessage(), e);
-            log.debug("ScheduledJobsService: Earnings refresh will retry on next schedule");
+            log.info("ScheduledJobsService: Earnings refresh will retry on next schedule");
         }
     }
 
@@ -272,7 +274,7 @@ public class ScheduledJobsService {
     public void refreshOptionSnapshots() {
         long startTime = System.currentTimeMillis();
         try {
-            log.debug("ScheduledJobsService: Starting refreshOptionSnapshots() job");
+            log.info("ScheduledJobsService: Starting refreshOptionSnapshots() job");
             int count = optionSnapshotService.refreshOptionSnapshots();
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.info("ScheduledJobsService: Completed refreshOptionSnapshots() in {}ms - {} snapshots saved",
@@ -281,7 +283,7 @@ public class ScheduledJobsService {
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.error("ScheduledJobsService: refreshOptionSnapshots() failed after {}ms - {}",
                     elapsedTime, e.getMessage(), e);
-            log.debug("ScheduledJobsService: Option snapshot refresh will retry on next schedule");
+            log.info("ScheduledJobsService: Option snapshot refresh will retry on next schedule");
         }
     }
 
@@ -300,7 +302,7 @@ public class ScheduledJobsService {
     public void cleanupExpiredOptionSnapshots() {
         long startTime = System.currentTimeMillis();
         try {
-            log.debug("ScheduledJobsService: Starting cleanupExpiredOptionSnapshots() job");
+            log.info("ScheduledJobsService: Starting cleanupExpiredOptionSnapshots() job");
             int count = optionSnapshotService.deleteExpiredSnapshots();
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.info("ScheduledJobsService: Completed cleanupExpiredOptionSnapshots() in {}ms - {} snapshots deleted",
@@ -309,7 +311,7 @@ public class ScheduledJobsService {
             long elapsedTime = System.currentTimeMillis() - startTime;
             log.error("ScheduledJobsService: cleanupExpiredOptionSnapshots() failed after {}ms - {}",
                     elapsedTime, e.getMessage(), e);
-            log.debug("ScheduledJobsService: Option snapshot cleanup will retry on next schedule");
+            log.info("ScheduledJobsService: Option snapshot cleanup will retry on next schedule");
         }
     }
 }
