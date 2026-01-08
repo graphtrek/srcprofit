@@ -25,17 +25,17 @@ public class IbkrRestController {
     }
 
 
-    @GetMapping(value = "/ibkrFlexTradesImport", produces = MediaType.APPLICATION_XML_VALUE)
+    @GetMapping(value = "/ibkrFlexTradesImport", produces = MediaType.TEXT_PLAIN_VALUE)
     public String ibkrFlexTradesImport() {
         return flexReportsService.importFlexTrades();
     }
 
-    @GetMapping(value = "/ibkrFlexNetAssetValueImport", produces = MediaType.APPLICATION_XML_VALUE)
+    @GetMapping(value = "/ibkrFlexNetAssetValueImport", produces = MediaType.TEXT_PLAIN_VALUE)
     public String ibkrFlexNetAssetValueImport() {
         return flexReportsService.importFlexNetAssetValue();
     }
 
-    @GetMapping(value = "/ibkrFlexOpenPositionsImport", produces = MediaType.APPLICATION_XML_VALUE)
+    @GetMapping(value = "/ibkrFlexOpenPositionsImport", produces = MediaType.TEXT_PLAIN_VALUE)
     public String ibkrFlexOpenPositionsImport() {
         return flexReportsService.importFlexOpenPositions();
     }
