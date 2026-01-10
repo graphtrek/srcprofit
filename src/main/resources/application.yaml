@@ -48,9 +48,9 @@ management:
     shutdown:
       enabled: true
     env:
-      show-values: ALWAYS
+      show-values: WHEN_AUTHORIZED
     health:
-      show-details: never
+      show-details: when-authorized
       probes:
         enabled: true
       group:

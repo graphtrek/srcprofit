@@ -39,7 +39,8 @@
       "Bash(xargs ls:*)",
       "Bash(./mvnw dependency:tree:*)",
       "Bash(./mvnw clean package:*)",
-      "Bash(timeout 60 ./mvnw test:*)"
+      "Bash(timeout 60 ./mvnw test:*)",
+      "Bash(./mvnw clean install:*)"
     ],
     "deny": [],
     "ask": []

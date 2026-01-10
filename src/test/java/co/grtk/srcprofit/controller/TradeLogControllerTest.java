@@ -12,6 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -50,6 +51,7 @@ class TradeLogControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradelogEndpoint_ReturnsTradeLogPage() throws Exception {
         // Setup
         List<PositionDto> mockOpenPositions = new ArrayList<>();
@@ -77,6 +79,7 @@ class TradeLogControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradelogEndpoint_WithNullNetAssetValue() throws Exception {
         // Setup - NetAssetValue returns null
         List<PositionDto> mockOpenPositions = new ArrayList<>();
@@ -96,6 +99,7 @@ class TradeLogControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradelogFromDateEndpoint_WithValidDate() throws Exception {
         // Setup
         LocalDate fromDate = LocalDate.of(2025, 1, 1);
@@ -124,6 +128,7 @@ class TradeLogControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradelogPage_PopulatesModelAttributes() throws Exception {
         // Setup
         List<PositionDto> mockOpenPositions = new ArrayList<>();
@@ -151,6 +156,7 @@ class TradeLogControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradelogEndpoint_CallsServiceMethods() throws Exception {
         // Setup
         when(openPositionService.getAllOpenOptionDtos(null)).thenReturn(new ArrayList<>());

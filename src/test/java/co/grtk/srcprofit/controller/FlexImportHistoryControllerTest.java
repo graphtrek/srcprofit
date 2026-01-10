@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -37,6 +38,7 @@ class FlexImportHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testFlexImportHistoryEndpoint_ReturnsFlexImportHistoryPage() throws Exception {
         // Setup
         List<FlexImportHistoryDto> mockImports = new ArrayList<>();
@@ -59,6 +61,7 @@ class FlexImportHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testFlexImportHistoryEndpoint_WithEmptyList() throws Exception {
         // Setup - Empty import history
         List<FlexImportHistoryDto> emptyList = new ArrayList<>();
@@ -76,6 +79,7 @@ class FlexImportHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testFlexImportHistoryPage_PopulatesModelAttributes() throws Exception {
         // Setup
         List<FlexImportHistoryDto> mockImports = new ArrayList<>();

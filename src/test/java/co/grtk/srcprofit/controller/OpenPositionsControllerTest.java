@@ -12,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -56,6 +57,7 @@ class OpenPositionsControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testOpenPositionsEndpoint_ReturnsCorrectView() throws Exception {
         // Setup - empty list for initial test
         List<OpenPositionViewDto> mockPositions = new ArrayList<>();
@@ -74,6 +76,7 @@ class OpenPositionsControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testOpenPositionsEndpoint_PopulatesModelAttribute() throws Exception {
         // Setup - create sample positions
         List<OpenPositionViewDto> mockPositions = new ArrayList<>();
@@ -122,6 +125,7 @@ class OpenPositionsControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testOpenPositionsEndpoint_WithEmptyList() throws Exception {
         // Setup - service returns empty list
         when(openPositionService.getAllOpenPositionViewDtos()).thenReturn(new ArrayList<>());
@@ -137,6 +141,7 @@ class OpenPositionsControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testOpenPositionsEndpoint_LoadsStockData() throws Exception {
         // Setup
         List<OpenPositionViewDto> mockOptions = new ArrayList<>();
@@ -161,6 +166,7 @@ class OpenPositionsControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testOpenPositionsEndpoint_WithEmptyStockList() throws Exception {
         // Setup
         when(openPositionService.getAllOpenPositionViewDtos()).thenReturn(new ArrayList<>());
@@ -177,6 +183,7 @@ class OpenPositionsControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testStockPositionViewDto_HandlesNullFields() {
         // Verify that the DTO can handle null P&L and percentOfNAV
         StockPositionViewDto dto = new StockPositionViewDto(
@@ -190,6 +197,7 @@ class OpenPositionsControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testOpenPositionsEndpoint_LoadsBothOptionsAndStocks() throws Exception {
         // Setup - both options and stocks
         List<OpenPositionViewDto> mockOptions = new ArrayList<>();

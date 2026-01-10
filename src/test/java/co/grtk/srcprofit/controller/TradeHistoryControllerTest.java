@@ -9,6 +9,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -40,6 +41,7 @@ class TradeHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradehistoryEndpoint_ReturnsTradeHistoryPage() throws Exception {
         // Setup
         List<PositionDto> mockClosedPositions = new ArrayList<>();
@@ -57,6 +59,7 @@ class TradeHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradehistoryFromDateEndpoint_WithValidDate() throws Exception {
         // Setup
         LocalDate filterDate = LocalDate.of(2025, 1, 1);
@@ -77,6 +80,7 @@ class TradeHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradehistoryFromDateEndpoint_FiltersClosedPositionsByDate() throws Exception {
         // Setup
         LocalDate filterDate = LocalDate.of(2025, 6, 1);
@@ -99,6 +103,7 @@ class TradeHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradehistoryEndpoint_HandlesEmptyClosedPositionsList() throws Exception {
         // Setup - empty list
         List<PositionDto> emptyClosedPositions = new ArrayList<>();
@@ -115,6 +120,7 @@ class TradeHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testTradehistoryFromDateEndpoint_HandlesInvalidDateFormat() throws Exception {
         // Setup - invalid date format should result in null parsing
         when(optionService.getAllClosedOptions(null)).thenReturn(new ArrayList<>());

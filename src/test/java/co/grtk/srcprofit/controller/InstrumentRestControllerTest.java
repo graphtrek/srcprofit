@@ -10,6 +10,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -52,6 +53,7 @@ class InstrumentRestControllerTest {
 
     @Test
     @DisplayName("Should return instrument with exchange data for valid ticker")
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testGetInstrumentByTickerSuccess() throws Exception {
         // Arrange
         when(instrumentService.loadInstrumentByTicker("AAPL"))
@@ -70,6 +72,7 @@ class InstrumentRestControllerTest {
 
     @Test
     @DisplayName("Should return 404 when instrument not found")
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testGetInstrumentByTickerNotFound() throws Exception {
         // Arrange
         when(instrumentService.loadInstrumentByTicker("UNKNOWN"))
@@ -83,6 +86,7 @@ class InstrumentRestControllerTest {
 
     @Test
     @DisplayName("Should handle ticker with special characters (URL encoding)")
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testGetInstrumentByTickerWithEncoding() throws Exception {
         // Arrange - Some ETFs have special characters
         InstrumentDto etf = new InstrumentDto();
@@ -104,6 +108,7 @@ class InstrumentRestControllerTest {
 
     @Test
     @DisplayName("Should return instrument data for AMEX/ARCA symbols")
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testGetInstrumentByTickerAMEX() throws Exception {
         // Arrange
         InstrumentDto gdx = new InstrumentDto();
@@ -126,6 +131,7 @@ class InstrumentRestControllerTest {
 
     @Test
     @DisplayName("Should return instrument with null exchange gracefully")
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     void testGetInstrumentByTickerNullExchange() throws Exception {
         // Arrange
         InstrumentDto instrumentNoExchange = new InstrumentDto();

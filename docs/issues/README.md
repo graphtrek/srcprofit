@@ -2,9 +2,9 @@
 
 **Auto-generated** - Run `python scripts/update_issue_index.py` to update
 
-**Total**: 61 issues
+**Total**: 62 issues
 **Open**: 7 (11%)
-**Closed**: 49 (80%)
+**Closed**: 50 (81%)
 **Partial**: 0
 
 ---
@@ -133,6 +133,8 @@
   - Priority: HIGH | Completed: 2025-12-26
 - **[ISSUE-059](ISSUE-059-test-api-conditional-execution.md)** - Add API Availability Conditional Test Execution
   - Priority: MEDIUM
+- **[ISSUE-060](ISSUE-060-add-spring-security.md)** - Add Spring Security Authentication
+  - Priority: HIGH | Completed: 2026-01-10
 
 ---
 
@@ -180,6 +182,9 @@
 **Feature | Developer Experience** (1):
   - ISSUE-012 ✅
 
+**Feature | Infrastructure** (1):
+  - ISSUE-060 ✅
+
 **Infrastructure** (1):
   - ISSUE-003 ✅
 
@@ -206,6 +211,6 @@
 
 ---
 
-**Last updated**: 2025-12-26
+**Last updated**: 2026-01-10
 
 **How to update**: Run `python scripts/update_issue_index.py`
