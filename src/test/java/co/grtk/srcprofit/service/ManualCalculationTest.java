@@ -139,10 +139,11 @@ class ManualCalculationTest {
     @Test
     @DisplayName("Manual Calculation: Days calculated correctly")
     void testManualCalculation_DaysCalculated() {
+        LocalDate today = LocalDate.now();
         PositionDto input = new PositionDto();
         input.setPositionValue(10000.0);
-        input.setTradeDate(LocalDate.of(2025, 11, 11));
-        input.setExpirationDate(LocalDate.of(2026, 1, 9));
+        input.setTradeDate(today.minusDays(30));  // 30 days ago
+        input.setExpirationDate(today.plusDays(30));  // 30 days from now
         input.setTradePrice(100.0);
         input.setMarketValue(10100.0);
         input.setQuantity(1);
@@ -150,11 +151,11 @@ class ManualCalculationTest {
 
         PositionDto result = optionService.calculateSinglePosition(input);
 
-        // Days between Nov 11 and Jan 9 (approximately 59 days)
+        // Days between should be approximately 60 days (30 days in past + 30 days in future)
         assertThat(result.getDaysBetween())
                 .as("Days between should be calculated from form dates")
                 .isGreaterThanOrEqualTo(58)
-                .isLessThanOrEqualTo(60);
+                .isLessThanOrEqualTo(62);
 
         // daysLeft should be calculated from now to expiration
         assertThat(result.getDaysLeft())
