@@ -274,13 +274,12 @@ public class FlexReportsService {
                 log.warn("IBKR_FLEX_OPEN_POSITIONS_ID not configured - skipping open positions import");
                 return "SKIPPED/0";
             }
-
+            log.info("importFlexOpenPositions flexOpenPositionsId={}", flexOpenPositionsId);
             FlexStatementResponse flexResponse = ibkrService.getFlexWebServiceSendRequest(flexOpenPositionsId);
-
+            log.info("importFlexOpenPositions flexResponse={}", flexResponse);
             // Save FLEX statement response metadata to database
             saveFlexStatementResponse(flexResponse, "OPEN_POSITIONS");
 
-            log.debug("importFlexOpenPositions flexResponse {}", flexResponse);
             Thread.sleep(WAIT_FOR_REPORT_MS);
 
             String csvData = ibkrService.getFlexWebServiceGetStatement(flexResponse.getUrl(), flexResponse.getReferenceCode());
