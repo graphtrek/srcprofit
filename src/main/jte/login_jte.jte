@@ -1,3 +1,6 @@
+@param String message
+@param String messageType
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,11 +64,37 @@
             background-color: #f8d7da;
             border-radius: 4px;
         }
+        .warning {
+            color: #856404;
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            border-radius: 4px;
+        }
+        .info {
+            color: #0c5460;
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
     <div class="login-container">
         <h2>SrcProfit Login</h2>
+
+        @if(message != null)
+            @if("error".equals(messageType))
+                <div class="error">${message}</div>
+            @elseif("warning".equals(messageType))
+                <div class="warning">${message}</div>
+            @elseif("info".equals(messageType))
+                <div class="info">${message}</div>
+            @endif
+        @endif
 
         <form action="/login" method="post">
             <div class="form-group">

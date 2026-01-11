@@ -36,8 +36,16 @@ public class SecurityConfig {
                 .failureUrl("/login?error")
                 .permitAll()
             )
+            .sessionManagement(session -> session
+                .invalidSessionUrl("/login?expired")
+                .maximumSessions(1)
+                .maxSessionsPreventsLogin(false)
+            )
+            .headers(headers -> headers
+                .cacheControl(cache -> cache.disable())
+            )
             .logout(logout -> logout
-                .logoutSuccessUrl("/login")
+                .logoutSuccessUrl("/login?logout")
                 .permitAll()
             )
             .csrf(csrf -> csrf
