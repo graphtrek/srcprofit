@@ -11,6 +11,12 @@ alpaca:
   api-key: ${ALPACA_API_KEY}
   secret-key: ${ALPACA_API_SECRET_KEY}
 
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
 spring:
   application:
     name: srcprofit
