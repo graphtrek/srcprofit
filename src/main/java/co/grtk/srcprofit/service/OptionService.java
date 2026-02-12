@@ -420,7 +420,7 @@ public class OptionService {
         for (PositionDto dto : closedPositions) {
             int qty = abs(dto.getQuantity());
             collectedPremium += dto.getTradePrice() * qty;
-            realizedProfitOrLoss += dto.getTradePrice() * qty;
+            realizedProfitOrLoss += dto.getTradePrice();
         }
         positionDto.setRealizedProfitOrLoss(round2Digits(realizedProfitOrLoss));
 
