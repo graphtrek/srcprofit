@@ -75,8 +75,14 @@
                                         <td class="currency-usd">${option.getTradePrice()}</td>
 
                                         <td class="currency-usd">${option.getRealizedProfitOrLoss()}</td>
-                                        <td>${option.getType()}</td>
-                                        @if(OptionStatus.PENDING.equals(option.getStatus()))
+                                        @if(option.getQuantity() < 0)
+                                            <td>${option.getType()} SELL</td>
+                                        @else
+                                            <td>${option.getType()} BUY</td>
+                                        @endif
+                                        @if(option.getTradePrice() == 0 && option.getRealizedProfitOrLoss() == 0)
+                                            <td class="badge" style="background-color: #6ea8fe;">ASSIGNED</td>
+                                        @elseif(OptionStatus.PENDING.equals(option.getStatus()))
                                             <td class="badge bg-warning">${option.getStatus()}</td>
                                         @elseif(OptionStatus.CLOSED.equals(option.getStatus()))
                                             <td class="badge bg-success">${option.getStatus()}</td>

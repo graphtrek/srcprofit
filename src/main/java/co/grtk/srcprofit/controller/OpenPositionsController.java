@@ -62,6 +62,12 @@ public class OpenPositionsController {
         List<PositionDto> openOptions = openPositionService.getAllOpenOptionDtos(null);
         optionService.calculatePosition(positionDto, openOptions, List.of());
 
+        // Populate cash and stock from latest NAV
+        if (latestNav != null) {
+            positionDto.setCash(latestNav.getCash());
+            positionDto.setStock(latestNav.getStock());
+        }
+
         // Get weekly positions (expiring within 7 days)
         List<PositionDto> weeklyOpenPositions = optionService.getWeeklySummaryOpenOptionDtos(openOptions);
 
