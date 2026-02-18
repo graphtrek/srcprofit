@@ -17,7 +17,7 @@ server:
   forward-headers-strategy: native
   servlet:
     session:
-      timeout: 90m
+      timeout: 180m
       cookie:
         http-only: true
         secure: true

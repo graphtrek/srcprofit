@@ -73,7 +73,7 @@ public class ScheduledJobsService {
      * @return Status string: "{csvRecords}/{dataFixRecords}/{counter}" on success
      *         or "WAITING_FOR REPORT /{counter}" if still waiting for API response
      */
-    @Scheduled(fixedDelay = 180, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = 120, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public String importFlexTrades() {
         long startTime = System.currentTimeMillis();
         try {
@@ -104,7 +104,7 @@ public class ScheduledJobsService {
      * @return Status string: "{records}/{counter}" on success
      *         or "WAITING_FOR REPORT /{counter}" if still waiting for API response
      */
-    @Scheduled(fixedDelay = 180, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = 120, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public String importFlexNetAssetValue() {
         long startTime = System.currentTimeMillis();
         try {
@@ -135,7 +135,7 @@ public class ScheduledJobsService {
      * @return Status string: "{records}/0" on success
      *         or "WAITING_FOR REPORT /{counter}" if still waiting for API response
      */
-    @Scheduled(fixedDelay = 180, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = 120, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public String importFlexOpenPositions() {
         long startTime = System.currentTimeMillis();
         try {
