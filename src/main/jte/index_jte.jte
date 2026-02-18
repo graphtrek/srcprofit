@@ -199,6 +199,19 @@
             </a>
         </li><!-- End FLEX Import History -->
 
+        <li class="nav-item">
+            <a class="nav-link collapsed" href="#"
+               hx-indicator="#spinner"
+               hx-get="/flexCashTransactions"
+               hx-trigger="click"
+               hx-target="#main"
+               hx-swap="innerHTML"
+               hx-on::afterRequest="console.log('GET /flexCashTransactions')">
+                <i class="bi bi-cash-coin"></i>
+                <span>Cash Transactions</span>
+            </a>
+        </li><!-- End FLEX Cash Transactions -->
+
         <%-- COMMENTED OUT: Admin Data section
         <li class="nav-item">
             <a class="nav-link collapsed" data-bs-target="#admin-data" data-bs-toggle="collapse" href="#" aria-expanded="false">

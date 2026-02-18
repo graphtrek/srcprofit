@@ -1,8 +1,10 @@
 package co.grtk.srcprofit.service;
 
+import co.grtk.srcprofit.dto.FlexCashTransactionDto;
 import co.grtk.srcprofit.dto.FlexImportHistoryDto;
 import co.grtk.srcprofit.dto.FlexStatementResponse;
 import co.grtk.srcprofit.entity.FlexStatementResponseEntity;
+import co.grtk.srcprofit.repository.FlexCashTransactionRepository;
 import co.grtk.srcprofit.repository.FlexStatementResponseRepository;
 import com.ctc.wstx.io.CharsetNames;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -59,6 +61,7 @@ public class FlexReportsService {
     private final FlexCashTransactionService flexCashTransactionService;
     private final Environment environment;
     private final FlexStatementResponseRepository flexStatementResponseRepository;
+    private final FlexCashTransactionRepository flexCashTransactionRepository;
     private final ObjectMapper objectMapper;
     private final String userHome = System.getProperty("user.home");
 
@@ -69,6 +72,7 @@ public class FlexReportsService {
                               FlexCashTransactionService flexCashTransactionService,
                               Environment environment,
                               FlexStatementResponseRepository flexStatementResponseRepository,
+                              FlexCashTransactionRepository flexCashTransactionRepository,
                               ObjectMapper objectMapper) {
         this.ibkrService = ibkrService;
         this.optionService = optionService;
@@ -77,6 +81,7 @@ public class FlexReportsService {
         this.flexCashTransactionService = flexCashTransactionService;
         this.environment = environment;
         this.flexStatementResponseRepository = flexStatementResponseRepository;
+        this.flexCashTransactionRepository = flexCashTransactionRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -381,6 +386,22 @@ public class FlexReportsService {
         } catch (Exception e) {
             throw new RuntimeException("Failed to import FLEX Cash Transactions", e);
         }
+    }
+
+    /**
+     * Retrieves all FLEX cash transaction records as DTOs.
+     *
+     * @return list of FlexCashTransactionDto sorted by reportDate descending
+     */
+    public List<FlexCashTransactionDto> getAllCashTransactions() {
+        return flexCashTransactionRepository.findAll()
+                .stream()
+                .map(entity -> objectMapper.convertValue(entity, FlexCashTransactionDto.class))
+                .sorted(Comparator.comparing(
+                        FlexCashTransactionDto::getReportDate,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .toList();
     }
 
     /**
