@@ -56,6 +56,7 @@ public class FlexReportsService {
     private final OptionService optionService;
     private final NetAssetValueService netAssetValueService;
     private final OpenPositionService openPositionService;
+    private final FlexCashTransactionService flexCashTransactionService;
     private final Environment environment;
     private final FlexStatementResponseRepository flexStatementResponseRepository;
     private final ObjectMapper objectMapper;
@@ -65,6 +66,7 @@ public class FlexReportsService {
                               OptionService optionService,
                               NetAssetValueService netAssetValueService,
                               OpenPositionService openPositionService,
+                              FlexCashTransactionService flexCashTransactionService,
                               Environment environment,
                               FlexStatementResponseRepository flexStatementResponseRepository,
                               ObjectMapper objectMapper) {
@@ -72,6 +74,7 @@ public class FlexReportsService {
         this.optionService = optionService;
         this.netAssetValueService = netAssetValueService;
         this.openPositionService = openPositionService;
+        this.flexCashTransactionService = flexCashTransactionService;
         this.environment = environment;
         this.flexStatementResponseRepository = flexStatementResponseRepository;
         this.objectMapper = objectMapper;
@@ -312,6 +315,71 @@ public class FlexReportsService {
             throw new RuntimeException("Interrupted while waiting for FLEX report", e);
         } catch (Exception e) {
             throw new RuntimeException("Failed to import FLEX Open Positions", e);
+        }
+    }
+
+    /**
+     * Imports FLEX Cash Transactions report from IBKR.
+     *
+     * Workflow:
+     * 1. Calls FLEX SendRequest API to initiate report generation
+     * 2. Saves response metadata to database
+     * 3. Waits 15 seconds for report generation
+     * 4. Calls FLEX GetStatement API to retrieve CSV
+     * 5. Writes CSV to file: ~/FLEX_CASH_TRX_{referenceCode}.csv
+     * 6. Parses CSV and saves cash transactions to database (FlexCashTransactionService)
+     *
+     * Environment Variables Required:
+     * - IBKR_FLEX_CASH_TRX_ID: Query ID for cash transactions report
+     *
+     * @return Success: "{saved}/{updated}" (e.g., "40/10")
+     * @throws RuntimeException if API call fails or CSV parsing fails
+     */
+    @Transactional
+    public String importFlexCashTransactions() {
+        long start = System.currentTimeMillis();
+        try {
+            String flexCashTrxId = environment.getProperty("IBKR_FLEX_CASH_TRX_ID");
+            if (flexCashTrxId == null || flexCashTrxId.isEmpty()) {
+                log.warn("IBKR_FLEX_CASH_TRX_ID not configured - skipping cash transactions import");
+                return "SKIPPED/0";
+            }
+            log.info("importFlexCashTransactions flexCashTrxId={}", flexCashTrxId);
+            FlexStatementResponse flexResponse = ibkrService.getFlexWebServiceSendRequest(flexCashTrxId);
+            log.info("importFlexCashTransactions flexResponse={}", flexResponse);
+
+            saveFlexStatementResponse(flexResponse, "CASH_TRX");
+
+            Thread.sleep(WAIT_FOR_REPORT_MS);
+
+            String csvData = ibkrService.getFlexWebServiceGetStatement(flexResponse.getUrl(), flexResponse.getReferenceCode());
+            File file = new File(userHome + "/FLEX_CASH_TRX_" + flexResponse.getReferenceCode() + ".csv");
+            FileUtils.write(file, csvData, CharsetNames.CS_UTF8);
+
+            String result = flexCashTransactionService.saveCSV(csvData);
+            int savedCount = Integer.parseInt(result.split("/")[0]);
+            int updatedCount = Integer.parseInt(result.split("/")[1]);
+
+            FlexStatementResponseEntity entity = flexStatementResponseRepository.findByReferenceCode(flexResponse.getReferenceCode());
+            if (entity != null) {
+                entity.setCsvFilePath(file.getAbsolutePath());
+                entity.setCsvRecordsCount(savedCount);
+                entity.setCsvFailedRecordsCount(0);
+                entity.setCsvSkippedRecordsCount(0);
+                entity.setDataFixRecordsCount(updatedCount);
+                flexStatementResponseRepository.save(entity);
+                log.debug("Updated FlexStatementResponse with monitoring fields: saved={}, updated={}, csvFilePath={}",
+                        savedCount, updatedCount, file.getAbsolutePath());
+            }
+
+            long elapsed = System.currentTimeMillis() - start;
+            log.debug("importFlexCashTransactions file {} written elapsed:{}", file.getAbsolutePath(), elapsed);
+            return result;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while waiting for FLEX report", e);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to import FLEX Cash Transactions", e);
         }
     }
 

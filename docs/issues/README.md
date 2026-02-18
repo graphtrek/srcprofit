@@ -2,9 +2,9 @@
 
 **Auto-generated** - Run `python scripts/update_issue_index.py` to update
 
-**Total**: 62 issues
+**Total**: 64 issues
 **Open**: 7 (11%)
-**Closed**: 50 (81%)
+**Closed**: 51 (80%)
 **Partial**: 0
 
 ---
@@ -135,6 +135,8 @@
   - Priority: MEDIUM
 - **[ISSUE-060](ISSUE-060-add-spring-security.md)** - Add Spring Security Authentication
   - Priority: HIGH | Completed: 2026-01-10
+- **[ISSUE-062](ISSUE-062-ibkr-flex-cash-transactions-import.md)** - IBKR Flex Cash Transactions Import
+  - Priority: MEDIUM | Completed: 2026-02-18
 
 ---
 
@@ -161,8 +163,8 @@
 **Enhancement** (4):
   - ISSUE-011 ✅, ISSUE-016 ✅, ISSUE-040 ✅, ISSUE-041 ✅
 
-**Feature** (17):
-  - ISSUE-001 ✅, ISSUE-005 ✅, ISSUE-009 ✅, ISSUE-010 ✅, ISSUE-014 ✅, ISSUE-017 ✅, ISSUE-018 ✅, ISSUE-019 ✅, ISSUE-028 ✅, ISSUE-032 ✅, ISSUE-035 ✅, ISSUE-037 ✅, ISSUE-038 🔴, ISSUE-039 ✅, ISSUE-044 🔴, ISSUE-047 ✅, ISSUE-057 🔴
+**Feature** (18):
+  - ISSUE-001 ✅, ISSUE-005 ✅, ISSUE-009 ✅, ISSUE-010 ✅, ISSUE-014 ✅, ISSUE-017 ✅, ISSUE-018 ✅, ISSUE-019 ✅, ISSUE-028 ✅, ISSUE-032 ✅, ISSUE-035 ✅, ISSUE-037 ✅, ISSUE-038 🔴, ISSUE-039 ✅, ISSUE-044 🔴, ISSUE-047 ✅, ISSUE-057 🔴, ISSUE-062 ✅
 
 **Feature / Code Quality** (1):
   - ISSUE-020 ✅
@@ -197,6 +199,9 @@
 **Infrastructure | Developer Experience** (1):
   - ISSUE-036 ✅
 
+**Security / UX** (1):
+  - ISSUE-061 🔴
+
 **Testing / Quality Assurance** (1):
   - ISSUE-059 ✅
 
@@ -211,6 +216,6 @@
 
 ---
 
-**Last updated**: 2026-01-10
+**Last updated**: 2026-02-18
 
 **How to update**: Run `python scripts/update_issue_index.py`

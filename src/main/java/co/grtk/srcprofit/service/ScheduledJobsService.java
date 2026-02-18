@@ -24,11 +24,12 @@ import java.util.concurrent.TimeUnit;
  * 1. importFlexTrades() - Every 6 hours (FLEX API - trades report)
  * 2. importFlexNetAssetValue() - Every 6 hours (FLEX API - NAV report)
  * 3. importFlexOpenPositions() - Every 6 hours (FLEX API - open positions report)
- * 4. refreshMarketData() - Every 5 minutes (Alpaca API - market data refresh)
- * 4. refreshAlpacaAssets() - Every 12 hours (Alpaca Assets API - metadata refresh)
- * 5. refreshEarningsData() - Every 12 hours (Alpha Vantage - earnings calendar refresh)
- * 6. refreshOptionSnapshots() - Every 15 minutes (Alpaca Data API - option snapshots refresh)
- * 7. cleanupExpiredOptionSnapshots() - Every 24 hours (Option snapshots cleanup)
+ * 4. importFlexCashTransactions() - Every 120 minutes (FLEX API - cash transactions report)
+ * 5. refreshMarketData() - Every 5 minutes (Alpaca API - market data refresh)
+ * 6. refreshAlpacaAssets() - Every 12 hours (Alpaca Assets API - metadata refresh)
+ * 7. refreshEarningsData() - Every 12 hours (Alpha Vantage - earnings calendar refresh)
+ * 8. refreshOptionSnapshots() - Every 15 minutes (Alpaca Data API - option snapshots refresh)
+ * 9. cleanupExpiredOptionSnapshots() - Every 24 hours (Option snapshots cleanup)
  *
  * @see FlexReportsService for FLEX import orchestration
  * @see MarketDataService for market data refresh orchestration
@@ -149,6 +150,31 @@ public class ScheduledJobsService {
             log.error("ScheduledJobsService: importFlexOpenPositions() failed after {}ms - {}", elapsedTime, e.getMessage(), e);
             log.info("ScheduledJobsService: Open Positions refresh will retry on next schedule");
             return "OPEN POSITIONS IMPORT FAILED";
+        }
+    }
+
+    /**
+     * Scheduled job: Import FLEX Cash Transactions report from Interactive Brokers.
+     *
+     * Schedule: Every 120 minutes, starting 1 minute after application startup
+     * Delegates to: FlexReportsService.importFlexCashTransactions()
+     *
+     * @return Status string: "{saved}/{updated}" on success, or "CASH TRX IMPORT FAILED" on error
+     */
+    @Scheduled(fixedDelay = 120, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+    public String importFlexCashTransactions() {
+        long startTime = System.currentTimeMillis();
+        try {
+            log.info("ScheduledJobsService: Starting importFlexCashTransactions() job");
+            String result = flexReportsService.importFlexCashTransactions();
+            long elapsedTime = System.currentTimeMillis() - startTime;
+            log.info("ScheduledJobsService: Completed importFlexCashTransactions() in {}ms with result: {}", elapsedTime, result);
+            return result;
+        } catch (Exception e) {
+            long elapsedTime = System.currentTimeMillis() - startTime;
+            log.error("ScheduledJobsService: importFlexCashTransactions() failed after {}ms - {}", elapsedTime, e.getMessage(), e);
+            log.info("ScheduledJobsService: Cash transactions refresh will retry on next schedule");
+            return "CASH TRX IMPORT FAILED";
         }
     }
 
