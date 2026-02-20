@@ -75,30 +75,31 @@ services:
       - "8082:8080"
     depends_on:
       - db
-  app3:
-    image: ghcr.io/graphtrek/srcprofit:latest
-    platform: linux/amd64
-    container_name: srcprofit_nexys
-    environment:
-      - ALPACA_DATA_URL=${ALPACA_DATA_URL}
-      - ALPACA_API_KEY=${ALPACA_API_KEY}
-      - ALPACA_API_SECRET_KEY=${ALPACA_API_SECRET_KEY}
-      - ALPHA_VINTAGE_API_KEY=${ALPHA_VINTAGE_API_KEY}
-      - IBKR_DATA_URL=${IBKR_DATA_URL}
-      - IBKR_FLEX_URL=${IBKR_FLEX_URL}
-      - IBKR_FLEX_API_TOKEN=${IBKR_FLEX_API_TOKEN3}
-      - IBKR_FLEX_TRADES_ID=${IBKR_FLEX_TRADES_ID3}
-      - IBKR_FLEX_NET_ASSET_VALUE_ID=${IBKR_FLEX_NET_ASSET_VALUE_ID3}
-      - IBKR_FLEX_OPEN_POSITIONS_ID=${IBKR_FLEX_OPEN_POSITIONS_ID3}
-      - IBKR_FLEX_CASH_TRX_ID=${IBKR_FLEX_CASH_TRX_ID3}
-      - SRCPROFIT_DB_URL=${SRCPROFIT_DB_URL3}
-      - SRCPROFIT_DB_USER=${SRCPROFIT_DB_USER}
-      - SRCPROFIT_DB_PWD=${SRCPROFIT_DB_PWD}
-      # Add other Spring Boot environment settings as needed
-    ports:
-      - "8083:8080"
-    depends_on:
-      - db
+
+#  app3:
+#    image: ghcr.io/graphtrek/srcprofit:latest
+#    platform: linux/amd64
+#    container_name: srcprofit_nexys
+#    environment:
+#      - ALPACA_DATA_URL=${ALPACA_DATA_URL}
+#      - ALPACA_API_KEY=${ALPACA_API_KEY}
+#      - ALPACA_API_SECRET_KEY=${ALPACA_API_SECRET_KEY}
+#      - ALPHA_VINTAGE_API_KEY=${ALPHA_VINTAGE_API_KEY}
+#      - IBKR_DATA_URL=${IBKR_DATA_URL}
+#      - IBKR_FLEX_URL=${IBKR_FLEX_URL}
+#      - IBKR_FLEX_API_TOKEN=${IBKR_FLEX_API_TOKEN3}
+#      - IBKR_FLEX_TRADES_ID=${IBKR_FLEX_TRADES_ID3}
+#      - IBKR_FLEX_NET_ASSET_VALUE_ID=${IBKR_FLEX_NET_ASSET_VALUE_ID3}
+#      - IBKR_FLEX_OPEN_POSITIONS_ID=${IBKR_FLEX_OPEN_POSITIONS_ID3}
+#      - IBKR_FLEX_CASH_TRX_ID=${IBKR_FLEX_CASH_TRX_ID3}
+#      - SRCPROFIT_DB_URL=${SRCPROFIT_DB_URL3}
+#      - SRCPROFIT_DB_USER=${SRCPROFIT_DB_USER}
+#      - SRCPROFIT_DB_PWD=${SRCPROFIT_DB_PWD}
+#      # Add other Spring Boot environment settings as needed
+#    ports:
+#      - "8083:8080"
+#    depends_on:
+#      - db
 
 #  app3:
 #    image: ghcr.io/graphtrek/stableips:latest
