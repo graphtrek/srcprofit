@@ -74,6 +74,12 @@ public class OptionService {
     }
 
     private List<PositionDto> getClosedPositionDtos(List<OptionEntity> optionEntities) {
+        // findAllClosed() returns both OPEN and CLOSED entities for each paired conid.
+        // Build a lookup so CLOSED rows can display the original open position's break-even.
+        Map<Long, OptionEntity> openEntityByConid = optionEntities.stream()
+                .filter(e -> OptionStatus.OPEN.equals(e.getStatus()))
+                .collect(Collectors.toMap(OptionEntity::getConid, e -> e, (a, b) -> a));
+
         return optionEntities.stream()
                 .map(entity -> {
                     InstrumentEntity instrumentEntity = entity.getInstrument();
@@ -81,6 +87,15 @@ public class OptionService {
                     positionDto.setEarningDate(instrumentEntity.getEarningDate());
                     positionDto.setTicker(instrumentEntity.getTicker());
                     positionDto.setMarketValue(instrumentEntity.getOptionPrice());
+
+                    OptionEntity openEntity = openEntityByConid.get(entity.getConid());
+                    if (OptionStatus.CLOSED.equals(entity.getStatus()) && openEntity != null) {
+                        positionDto.setBreakEven(PositionCalculationHelper.calculateBreakEven(
+                                openEntity.getPositionValue(), openEntity.getTradePrice(), openEntity.getType()));
+                    } else {
+                        positionDto.setBreakEven(PositionCalculationHelper.calculateBreakEven(
+                                positionDto.getPositionValue(), positionDto.getTradePrice(), positionDto.getType()));
+                    }
                     return positionDto;
                 }).toList();
     }

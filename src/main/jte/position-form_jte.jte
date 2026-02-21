@@ -251,6 +251,7 @@
                                 <th scope="col">D.Left</th>
                                 <th scope="col">Qty</th>
                                 <th scope="col">Value</th>
+                                <th scope="col">BreakEven</th>
                                 <th scope="col">MrktValue</th>
                                 <th scope="col">Price</th>
                                 <th scope="col">MrktPrice</th>
@@ -285,6 +286,7 @@
                                     @endif
 
                                     <td class="currency-usd">${option.getPositionValue()}</td>
+                                    <td class="currency-usd">${option.getBreakEven()}</td>
                                     <td class="currency-usd">${option.getMarketValue()}</td>
                                     <td class="currency-usd">${option.getTradePrice()}</td>
                                     <td class="currency-usd">${option.getMarketPrice()}</td>
@@ -325,6 +327,7 @@
                             <th scope="col">DaysLeft</th>
                             <th scope="col">Qty</th>
                             <th scope="col">Value</th>
+                            <th scope="col">BreakEven</th>
                             <th scope="col">MrktValue</th>
                             <th scope="col">Price</th>
                             <th scope="col">P&L</th>
@@ -343,6 +346,7 @@
                                 <td>${option.getDaysLeft()}</td>
                                 <td>${option.getQuantity()}</td>
                                 <td class="currency-usd">${option.getPositionValue()}</td>
+                                <td class="currency-usd">${option.getBreakEven()}</td>
                                 <td class="currency-usd">${option.getMarketValue()}</td>
                                 <td class="currency-usd">${option.getTradePrice()}</td>
 
@@ -441,7 +445,7 @@
                         .each(function (group, i) {
                             if (last !== group) {
                                 $(rows).eq(i).before(
-                                    '<tr class="group"><td colspan="14" style="font-weight:bold; background-color:#d7deea; color:#4154f1; padding:12px 8px; border-top:2px solid #4154f1; border-bottom:2px solid #4154f1;">' +
+                                    '<tr class="group"><td colspan="15" style="font-weight:bold; background-color:#d7deea; color:#4154f1; padding:12px 8px; border-top:2px solid #4154f1; border-bottom:2px solid #4154f1;">' +
                                     group +
                                     '</td></tr>'
                                 );
@@ -488,7 +492,7 @@
                         .each(function (group, i) {
                             if (last !== group) {
                                 $(rows).eq(i).before(
-                                    '<tr class="group"><td colspan="13" style="font-weight:bold; background-color:#d7deea; color:#4154f1; padding:12px 8px; border-top:2px solid #4154f1; border-bottom:2px solid #4154f1;">' +
+                                    '<tr class="group"><td colspan="14" style="font-weight:bold; background-color:#d7deea; color:#4154f1; padding:12px 8px; border-top:2px solid #4154f1; border-bottom:2px solid #4154f1;">' +
                                     group +
                                     '</td></tr>'
                                 );
