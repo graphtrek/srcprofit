@@ -44,7 +44,7 @@ Implemented Spring Security 7.x with the following architecture:
 2. Created `SecurityConfig.java` with:
    - Form login configuration
    - Public endpoint whitelist (`/login`, `/error`, actuator health/info)
-   - In-memory admin user (username: `admin`, password: `***REMOVED-SEE-ADMIN_PASSWORD-ENV_VAR***`)
+   - In-memory admin user (username/password sourced from `ADMIN_USERNAME`/`ADMIN_PASSWORD` env vars)
    - BCrypt password encoding (10 rounds)
    - Single concurrent session per user
 3. Created `LoginController.java` for login page rendering
@@ -58,7 +58,7 @@ Implemented Spring Security 7.x with the following architecture:
 
 - [x] Spring Security dependency added to pom.xml
 - [x] SecurityConfig.java created with proper configuration
-- [x] Admin user can log in with username `admin` and password `***REMOVED-SEE-ADMIN_PASSWORD-ENV_VAR***`
+- [x] Admin user can log in with credentials from `ADMIN_USERNAME`/`ADMIN_PASSWORD` env vars
 - [x] Unauthenticated requests to `/` redirect to `/login`
 - [x] After login, user is redirected to `/` (home page)
 - [x] All protected endpoints require authentication
@@ -86,7 +86,7 @@ void testUnauthenticatedRedirectsToLogin() throws Exception {
 void testLoginWithValidCredentials() throws Exception {
     mockMvc.perform(post("/login")
         .param("username", "admin")
-        .param("password", "***REMOVED-SEE-ADMIN_PASSWORD-ENV_VAR***")
+        .param("password", adminPassword)
         .with(csrf().disabled()))  // CSRF disabled for login
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/"));
@@ -135,8 +135,7 @@ void testAuthenticatedCanAccessDashboard() throws Exception {
 ### Configuration Summary
 
 **User Credentials:**
-- Username: `admin`
-- Password: `***REMOVED-SEE-ADMIN_PASSWORD-ENV_VAR***`
+- Sourced from `ADMIN_USERNAME` / `ADMIN_PASSWORD` environment variables (see `docker-compose.env` / `env.properties`, both gitignored). Not committed.
 - BCrypt encoded (10 rounds)
 
 **Session Management:**

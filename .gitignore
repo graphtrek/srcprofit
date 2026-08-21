@@ -41,3 +41,8 @@ build/
 ### Claude Code ###
 .claude/settings.local.json
 /env.properties
+
+### Personal/financial data (never commit real statements) ###
+*.csv
+*.pdf
+*:Zone.Identifier

@@ -3,6 +3,11 @@ gg:
     development-mode: false
     usePrecompiledTemplates: true
 
+security:
+  admin:
+    username: ${ADMIN_USERNAME}
+    password: ${ADMIN_PASSWORD}
+
 ibkr:
   data-url: ${IBKR_DATA_URL}
 
