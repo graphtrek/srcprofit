@@ -147,7 +147,7 @@ class OpenPositionsControllerTest {
         List<OpenPositionViewDto> mockOptions = new ArrayList<>();
         List<StockPositionViewDto> mockStocks = new ArrayList<>();
         mockStocks.add(new StockPositionViewDto(
-                1L, "AAPL", LocalDate.of(2025, 1, 15), 100,
+                1L, "AAPL", LocalDate.of(2025, 1, 15), java.math.BigDecimal.valueOf(100),
                 15000.0, 155.50, 15550.0, 550.0, 5.2
         ));
 
@@ -187,7 +187,7 @@ class OpenPositionsControllerTest {
     void testStockPositionViewDto_HandlesNullFields() {
         // Verify that the DTO can handle null P&L and percentOfNAV
         StockPositionViewDto dto = new StockPositionViewDto(
-                1L, "TSLA", LocalDate.of(2025, 3, 1), 10,
+                1L, "TSLA", LocalDate.of(2025, 3, 1), java.math.BigDecimal.valueOf(10),
                 2500.0, 250.0, 2500.0, null, null
         );
 
@@ -208,7 +208,7 @@ class OpenPositionsControllerTest {
 
         List<StockPositionViewDto> mockStocks = new ArrayList<>();
         mockStocks.add(new StockPositionViewDto(
-                2L, "AAPL", LocalDate.of(2025, 1, 15), 100,
+                2L, "AAPL", LocalDate.of(2025, 1, 15), java.math.BigDecimal.valueOf(100),
                 15000.0, 155.50, 15550.0, 550.0, 5.2
         ));
 
