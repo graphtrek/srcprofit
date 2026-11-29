@@ -64,9 +64,16 @@ public class IbkrService {
                 environment.getRequiredProperty("IBKR_FLEX_API_TOKEN") +
                 "&q=" + IBKR_FLEX_QUERY_ID + "&v=3";
         log.debug("getFlexStatement uri:{}", uri);
-        return ibkrFlexRestClient.get().uri(uri)
+        FlexStatementResponse response = ibkrFlexRestClient.get().uri(uri)
                 .retrieve()
                 .body(FlexStatementResponse.class);
+        // On failure (bad token/query id, throttling, ...) IBKR returns Status=Fail without Url/ReferenceCode
+        if (response == null || response.getUrl() == null || response.getUrl().isBlank()
+                || response.getReferenceCode() == null) {
+            throw new IllegalStateException("FLEX SendRequest for query " + IBKR_FLEX_QUERY_ID
+                    + " did not return a statement url/reference code: " + response);
+        }
+        return response;
     }
 
     public String getFlexWebServiceGetStatement(String url, String referenceCode) {

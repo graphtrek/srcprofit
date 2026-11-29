@@ -334,7 +334,7 @@
                                     <td>${stock.id()}</td>
                                 @endif
                                 <td class="text-uppercase">${stock.symbol()}</td>
-                                <td>${stock.quantity()}</td>
+                                <td>${stock.quantity() != null ? stock.quantity().stripTrailingZeros().toPlainString() : ""}</td>
                                 <td class="currency-usd">${stock.costBasisMoney()}</td>
                                 <td class="currency-usd">${stock.markPrice()}</td>
                                 <td class="currency-usd">${stock.positionValue()}</td>

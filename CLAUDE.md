@@ -1,258 +1,44 @@
-# Claude Agent Pointer - SrcProfit
+# CLAUDE.md
 
-> **START HERE**: Entry point for Claude Code sessions
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
----
+SrcProfit is a Spring Boot 3.5 / Java 24 app for tracking options positions (TastyTrade-style premium selling), with PostgreSQL, JTE + HTMX server-rendered UI, and market/portfolio data from Alpaca, IBKR (REST + Flex Query), and Alpha Vantage.
 
-## 🚀 Quick Start Commands
+## Commands
 
-- `/start-session` - Daily work (7k tokens)
-- `/full-context` - Major decisions (35k tokens)
-- `/end-session` - Save session state
-- `/ship` - Deploy to production
-
----
-
-## 📍 Context Architecture
-
-**Layered Context System** (96% token reduction):
-- **Tier 1**: `CLAUDE.md` (this file) - Entry point (2k tokens)
-- **Tier 2**: `docs/claude-active-context.md` - Daily context (5k tokens)
-- **Tier 3**: `docs/claude-context.md` - Reference docs (20k tokens)
-- **Tier 4**: Specific docs - On-demand deep dives
-
-**How it works**: See `docs/context-architecture.md`
-
----
-
-## 📚 Memory Locations
-
-- **Primary branch**: `claude` (all workflow development)
-- **Main branch**: `master` (production releases)
-- **Context file**: `docs/claude-context.md`
-- **Active context**: `docs/claude-active-context.md`
-- **Knowledge base**: `docs/knowledge-base-index.md`
-- **Session summaries**: `docs/sessions/SESSION_XX_COMPLETE.md`
-
----
-
-## 🎯 Quality Protocols
-
-**MANDATORY reading before any session handoff**:
-- `docs/workflow/session-state-transfer-protocol.md` - Zero-degradation handoffs
-- `docs/planning/definition-of-done.md` - Completion criteria
-
-**These protocols prevent**:
-- False "done" claims (saves 30min+ per session)
-- API guessing failures (RTFM enforcement)
-- Vague handoffs (next session starts immediately)
-- Context waste (strategic planning)
-
----
-
-## 🏗️ Project Overview
-
-**SrcProfit** is a Spring Boot 3.5.6 application for tracking options trading positions.
-
-### Tech Stack
-- **Java 24** with Spring Boot 3.5.6
-- **Database**: PostgreSQL 15 (JPA/Hibernate)
-- **Templating**: JTE (Java Template Engine)
-- **Build**: Maven (`./mvnw`)
-- **Container**: Docker with multi-stage builds
-
-### Key Features
-- Options position tracking (PUT/CALL)
-- Multi-source market data (Alpaca, IBKR, Alpha Vintage)
-- Financial calculations (ROI using Black-Scholes, P&L analysis)
-- Portfolio analytics (Net Asset Value tracking)
-- Web UI (JTE + HTMX)
-
----
-
-## 🔧 Development Workflow
-
-### Daily Commands
 ```bash
-# Build
-./mvnw clean install
-
-# Test
-./mvnw test
-
-# Run
-./mvnw spring-boot:run
-
-# Docker (all services)
-docker-compose --env-file docker-compose.env up
+./mvnw clean install                 # build (also runs JTE template generation + tests; this is what CI runs)
+./mvnw test                          # all tests
+./mvnw test -Dtest=OptionServiceTest                    # one test class
+./mvnw test -Dtest=OptionServiceTest#methodName         # one test method
+./mvnw spring-boot:run               # run (needs env vars, see below)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev   # dev profile: JTE hot reload, non-secure session cookie
+docker-compose --env-file docker-compose.env up         # app + Postgres
 ```
 
-### Git Workflow
-```bash
-# Work on claude branch
-git checkout claude
+There is no lint/format plugin configured. CI (`.github/workflows/ci.yml`) runs `./mvnw clean install` and then builds/pushes a Docker image on master/develop.
 
-# After PR merge
-git pull origin master
-git push origin claude
-```
+### Configuration
+`application.yaml` reads everything from env vars (`SRCPROFIT_DB_URL/_USER/_PWD`, `ADMIN_USERNAME/_PASSWORD`, `ALPACA_*`, `ALPHA_VINTAGE_API_KEY`, `IBKR_DATA_URL`, `IBKR_FLEX_*`); `env.properties` is the template. Admin credentials are no longer hardcoded — they must be supplied.
 
-### Issue Tracking
-```bash
-# Create new issue
-cp docs/issues/TEMPLATE.md docs/issues/ISSUE-XXX-brief-description.md
-# Edit the issue file, then:
-python3 scripts/update_issue_index.py
+Tests that hit external APIs use `condition/ApiAvailabilityCondition` and are skipped unless `ALPACA_API_KEY` and `ALPHA_VINTAGE_API_KEY` are set.
 
-# View all issues
-cat docs/issues/README.md
+## Architecture
 
-# Close an issue
-# Update issue file Status to CLOSED, add Completed date, then:
-python3 scripts/update_issue_index.py
-```
+Layering under `src/main/java/co/grtk/srcprofit/`: `controller` → `service` → `repository` (Spring Data JPA), with `dto` and `mapper` between entities and views. Beyond the obvious, these cross-file facts matter:
 
-**Key Points**:
-- `docs/issues/README.md` is **auto-generated** - never edit manually
-- Script auto-detects project name from git remote
-- Full workflow guide: `kaizen/docs/issue-tracking.md`
-- `/end-session` automatically updates issue index
+- **Templates are JTE, precompiled.** Templates live in `src/main/jte/*_jte.jte` (not `resources/`). The `jte-maven-plugin` generates classes at `generate-sources`; in production `usePrecompiledTemplates: true`, so a template change requires a rebuild unless the `dev` profile is active. Controllers return the template name and HTMX handles partial updates.
+- **Data ingestion is scheduled, not request-driven.** `ScheduledJobsService` is the single place for all `@Scheduled` jobs (Flex trades / NAV / open positions / cash transactions imports, Alpaca and IBKR market-data refresh, option snapshots). It only wraps and logs; the work is in `FlexReportsService` (IBKR Flex Query: request report → poll → parse CSV/XML, with retry on "waiting for report") and `MarketDataService` (orchestrates `AlpacaService`, `IbkrService`, `OptionService`, `InstrumentService`). Javadoc on the jobs mentions 6-hour schedules but the actual `fixedDelay` values are in the annotations (120 min for four jobs, plus 5, 15, 360 (two jobs) and 1440 min ones) — trust the annotations. Import runs are recorded via `FlexStatementResponseEntity` (surfaced by `FlexImportHistoryController`).
+- **Position math lives in `mapper/`.** `PositionMapper`, `PositionCalculationHelper`, and `PositionCalculationConstants` compute ROI/annualised return, days-to-expiry, time-weighted values, etc. `VirtualPositionService` and `OptionService` build on them; `OptionSnapshotService` stores calculated fields per option snapshot. Any change to formulas should be covered by the calculation tests (`PositionCalculationHelperTest`, `TimeWeightedCalculationTest`, `ManualCalculationTest`, `OptionServiceNanFixTest`).
+- **Monetary values use `BigDecimal`, never `double`** (project rule).
+- **Schema management is manual.** There is no Flyway/Liquibase dependency; `db/migration/V00N__*.sql` files are applied by hand, and Hibernate config in `application.yaml` is under `spring.jpa.properties.hibernate`. Add a new numbered SQL file when changing entity columns, and don't assume migrations run automatically.
+- **Security:** `SecurityConfig` provides a single admin login (form login, `LoginController`). Session cookie is `secure` in prod, relaxed in `dev`. Virtual threads are enabled.
+- **External HTTP** goes through Spring `RestClient` configured in `RestClientConfig`; Jackson in `ObjectMapperConfig`.
 
----
+## Project workflow conventions
 
-## 📊 Quality Gates (4-Tier)
-
-**Progressive validation** (fast iteration > perfect code during development):
-
-- **TIER 0** (`/commit-wip`) - Emergency checkpoint (skips all hooks)
-- **TIER 1** (`/commit`) - Fast TDD (tests only, <30s)
-- **TIER 2** (`/commit-review`) - Review ready (format + tests + coverage, 2-3min)
-- **TIER 3** (`/ship`) - Production (full CI + PR + merge, 5-10min)
-
----
-
-## 🚨 Critical Lessons
-
-### Always
-- Push immediately after commit (team visibility)
-- Run tests at every gate
-- Validate financial calculations against broker data
-- Use `Decimal` for monetary values (never `double`)
-- Review BEFORE PR (not in PR comments)
-
-### Never
-- Skip Definition of Done criteria
-- Guess API behavior (RTFM - Read The Manual first)
-- Claim "done" with failing tests
-- Commit directly to master
-- Use optimistic completion percentages
-
----
-
-## 💡 Trading Domain
-
-**SrcProfit follows TastyTrade methodology** for options trading:
-- **Strategies**: Premium selling, defined risk
-- **P&L**: FIFO cost basis, real-time calculations
-- **Risk**: Position sizing, portfolio heat
-- **Ground Truth**: Validate against IBKR/Alpaca APIs
-
-**Reference**: `docs/trading/` for methodology docs
-
----
-
-## 📁 Project Structure
-
-```
-srcprofit/
-├── CLAUDE.md                           # This file
-├── docs/
-│   ├── claude-context.md               # Full context
-│   ├── claude-active-context.md        # Session state
-│   ├── knowledge-base-index.md         # Resource catalog
-│   ├── sessions/                       # Session history
-│   ├── issues/                         # Issue tracking
-│   │   ├── README.md                   # Auto-generated index
-│   │   ├── TEMPLATE.md                 # Issue template
-│   │   └── ISSUE-*.md                  # Individual issues
-│   ├── workflow/                       # Process docs
-│   ├── trading/                        # Trading methodology
-│   └── architecture/                   # ADRs
-├── kaizen/
-│   └── docs/
-│       └── issue-tracking.md           # Issue workflow guide
-├── scripts/
-│   └── update_issue_index.py           # Auto-gen issue README
-├── .claude/
-│   ├── commands/                       # Slash commands
-│   └── agents/                         # Specialized agents
-└── src/main/java/co/grtk/srcprofit/
-    ├── entity/                         # JPA entities
-    ├── repository/                     # Data access
-    ├── service/                        # Business logic
-    ├── controller/                     # REST/MVC endpoints
-    └── config/                         # Spring config
-```
-
----
-
-## 🎓 Learning Resources
-
-### Internal
-- **Testing Strategy**: `docs/workflow/testing-strategy.md`
-- **Quality Gates**: `docs/workflow/quality-gates.md`
-- **Documentation Standards**: `docs/workflow/documentation-standards.md`
-- **Issue Tracking Workflow**: `kaizen/docs/issue-tracking.md`
-- **TastyTrade Methodology**: `docs/trading/tastytrade-*.md`
-
-### External
-- Spring Boot 3.5.6 docs
-- JPA/Hibernate documentation
-- IBKR API docs
-- Alpaca API docs
-
----
-
-## 🔄 Session Workflow
-
-### Start Session
-```
-/start-session
-→ Loads CLAUDE.md + claude-active-context.md + last session
-→ ~7k tokens (96% reduction vs loading everything)
-→ Ready to work immediately
-```
-
-### During Session
-- Use TodoWrite tool for complex tasks
-- Reference files by line number (file.java:42)
-- Load specific docs only when needed
-
-### End Session
-```
-/end-session
-→ Creates SESSION_XX_COMPLETE.md
-→ Updates claude-active-context.md
-→ Updates session-index.md
-→ Commits docs/
-→ Ready for next session
-```
-
----
-
-## 📈 Success Metrics
-
-After migration from contrarian project (180+ sessions), we have:
-- ✅ Zero-degradation session handoffs
-- ✅ 96% token reduction (7k vs 50k daily)
-- ✅ Honest completion tracking
-- ✅ Ground Truth TDD methodology
-- ✅ 4-tier quality gates
-- ✅ Issue tracking system
-- ✅ Trading domain expertise
-
----
-
-**Version**: 1.0 (Session 1 - Workflow Migration)
-**Source**: Contrarian Trading Portfolio System (180+ sessions, proven)
-**Last Updated**: 2025-10-21
+- Branches: develop on `claude`; `master` is production — never commit directly to master.
+- Custom slash commands in `.claude/commands/`: `/start-session`, `/end-session`, `/full-context`, `/commit-wip`, `/commit`, `/commit-review`, `/ship` (tiers: WIP → tests only → format+tests+coverage → full CI + PR + merge). Specialist subagents are in `.claude/agents/`.
+- Context docs: `docs/claude-active-context.md` (daily), `docs/claude-context.md` (full), `docs/sessions/`. Before any session handoff read `docs/workflow/session-state-transfer-protocol.md` and `docs/planning/definition-of-done.md`.
+- Issues: copy `docs/issues/TEMPLATE.md` to `docs/issues/ISSUE-XXX-description.md`, then run `python3 scripts/update_issue_index.py`. `docs/issues/README.md` is auto-generated — never edit it by hand.
+- Don't claim "done" with failing tests; validate financial calculations against broker (IBKR/Alpaca) data; read API docs rather than guessing behavior.

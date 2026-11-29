@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -161,7 +162,7 @@ public class OpenPositionService {
                     processedConids.add(conid);
                     String symbol = csvRecord.get("Symbol");
                     LocalDate reportDate = LocalDate.parse(csvRecord.get("ReportDate"));
-                    Integer quantity = parseInt(csvRecord.get("Quantity"));
+                    BigDecimal quantity = new BigDecimal(csvRecord.get("Quantity").trim());
                     String currency = csvRecord.get("CurrencyPrimary");
                     String description = getStringOrNull(csvRecord, "Description");
 
@@ -354,6 +355,14 @@ public class OpenPositionService {
 
             // ISSUE-046: DELETE POSITIONS NOT IN CSV (account-scoped)
             int deletedCount = 0;
+            // A valid report with a header but zero data rows means every position was closed.
+            // The CSV then names no account, so scope the cleanup to all accounts stored in the DB.
+            // A blank/garbled response (no ClientAccountID header) must NOT trigger deletion.
+            if (csvAccounts.isEmpty() && csvRecords.getHeaderMap() != null
+                    && csvRecords.getHeaderMap().keySet().stream().anyMatch("ClientAccountID"::equalsIgnoreCase)) {
+                openPositionRepository.findAll().forEach(e -> csvAccounts.add(e.getAccount()));
+                log.info("Open positions report is empty - clearing positions for accounts: {}", csvAccounts);
+            }
             if (!csvAccounts.isEmpty()) {
                 // Query positions from CSV accounts
                 List<OpenPositionEntity> accountPositions = new ArrayList<>();
@@ -621,7 +630,7 @@ public class OpenPositionService {
         // Basic identification
         dto.setTicker(entity.getUnderlyingSymbol());  // Use underlying, not option symbol!
         dto.setCode(entity.getSymbol());               // Option symbol code for Alpaca API
-        dto.setQuantity(entity.getQuantity());
+        dto.setQuantity(entity.getQuantity().intValue());
 
         // Dates
         dto.setTradeDate(entity.getReportDate());           // Report date as "trade date" for calculations
@@ -630,13 +639,17 @@ public class OpenPositionService {
         // Pricing (strike already in dollars, not cents)
         dto.setPositionValue(entity.getStrike() * entity.getMultiplier());           // Strike price = position value
 
-        if(entity.getQuantity() < 0)
+        if(entity.getQuantity().signum() < 0)
             dto.setTradePrice(entity.getCostBasisPrice() * entity.getMultiplier());      // Cost basis = trade price
         else
             dto.setTradePrice(entity.getCostBasisPrice() * entity.getMultiplier() * -1);      // Cost basis = trade price
 
         dto.setMarketPrice(entity.getMarkPrice() * entity.getMultiplier());          // Mark price = market price
-        dto.setMarketValue(entity.getUnderlyingInstrument().getPrice() * entity.getMultiplier());          // Also set marketValue for probability calc
+        // Underlying price can be missing (instrument just created by the import, market-data refresh not run yet).
+        // Fall back to 0: probability calc treats <= 0 as "unknown" and returns 0, and obligation sums stay NPE-free.
+        InstrumentEntity underlying = entity.getUnderlyingInstrument();
+        double underlyingPrice = (underlying != null && underlying.getPrice() != null) ? underlying.getPrice() : 0.0;
+        dto.setMarketValue(underlyingPrice * entity.getMultiplier());          // Also set marketValue for probability calc
 
         // Option type mapping: "P" or "C" string → OptionType enum
         if ("P".equals(entity.getPutCall())) {
@@ -758,7 +771,7 @@ public class OpenPositionService {
         double calculatedPnl = PositionCalculationHelper.calculateUnrealizedPnl(
                 tradePricePerContract,
                 marketPricePerContract,
-                entity.getQuantity()
+                entity.getQuantity().intValue()
         );
 
         // Determine type string
@@ -771,7 +784,7 @@ public class OpenPositionService {
                 entity.getReportDate(),
                 entity.getExpirationDate(),
                 daysLeft,
-                entity.getQuantity(),
+                entity.getQuantity().intValue(),
                 entity.getStrike(),
                 underlyingPrice,
                 entity.getFifoPnlUnrealized(),

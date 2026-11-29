@@ -56,7 +56,7 @@ class OpenPositionServiceTest {
         entity.setAssetClass("OPT");
         entity.setSymbol("SPY 250120C00600000");  // Full option symbol
         entity.setUnderlyingSymbol(underlyingSymbol);
-        entity.setQuantity(quantity);
+        entity.setQuantity(quantity == null ? null : java.math.BigDecimal.valueOf(quantity));
         entity.setReportDate(LocalDate.now());
         entity.setExpirationDate(expirationDate);
         entity.setStrike(strike);  // In dollars
@@ -573,5 +573,27 @@ class OpenPositionServiceTest {
 
         // Position 3: Missing multiplier - cannot calculate, returns 0
         assertThat(result.get(2).calculatedPnl()).isEqualTo(0.0);
+    }
+
+    @Test
+    void saveCSV_headerOnlyReport_shouldDeleteAllStoredPositions() throws IOException {
+        OpenPositionEntity pos = buildTestEntity("SPY", 600.0, "P", 1, LocalDate.now().plusDays(30));
+        pos.setConid(100L);
+        pos.setAccount("DU12345");
+        when(openPositionRepository.findAll()).thenReturn(List.of(pos));
+        when(openPositionRepository.findByAccount("DU12345")).thenReturn(List.of(pos));
+
+        String result = openPositionService.saveCSV("ClientAccountID,Conid,AssetClass,Symbol,ReportDate,Quantity,CurrencyPrimary\n");
+
+        assertThat(result).isEqualTo("0/1");
+        verify(openPositionRepository).deleteAll(any(List.class));
+    }
+
+    @Test
+    void saveCSV_blankResponse_shouldNotDeleteAnything() throws IOException {
+        String result = openPositionService.saveCSV("");
+
+        assertThat(result).isEqualTo("0/0");
+        verify(openPositionRepository, never()).deleteAll(any(List.class));
     }
 }

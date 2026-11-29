@@ -14,6 +14,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -147,8 +148,8 @@ public class OpenPositionEntity {
      * Positive for long positions, negative for short positions.
      * Populated from CSV column: Quantity
      */
-    @Column(nullable = false)
-    private Integer quantity;
+    @Column(nullable = false, precision = 19, scale = 6)
+    private BigDecimal quantity;
 
     // --- PRICING AND VALUE ---
 
@@ -628,11 +629,11 @@ public class OpenPositionEntity {
         this.multiplier = multiplier;
     }
 
-    public Integer getQuantity() {
+    public BigDecimal getQuantity() {
         return quantity;
     }
 
-    public void setQuantity(Integer quantity) {
+    public void setQuantity(BigDecimal quantity) {
         this.quantity = quantity;
     }
 
