@@ -13,6 +13,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
@@ -63,6 +66,7 @@ public class FlexReportsService {
     private final FlexStatementResponseRepository flexStatementResponseRepository;
     private final FlexCashTransactionRepository flexCashTransactionRepository;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate newTransaction;
     private final String userHome = System.getProperty("user.home");
 
     public FlexReportsService(IbkrService ibkrService,
@@ -73,7 +77,8 @@ public class FlexReportsService {
                               Environment environment,
                               FlexStatementResponseRepository flexStatementResponseRepository,
                               FlexCashTransactionRepository flexCashTransactionRepository,
-                              ObjectMapper objectMapper) {
+                              ObjectMapper objectMapper,
+                              PlatformTransactionManager transactionManager) {
         this.ibkrService = ibkrService;
         this.optionService = optionService;
         this.netAssetValueService = netAssetValueService;
@@ -83,6 +88,8 @@ public class FlexReportsService {
         this.flexStatementResponseRepository = flexStatementResponseRepository;
         this.flexCashTransactionRepository = flexCashTransactionRepository;
         this.objectMapper = objectMapper;
+        this.newTransaction = new TransactionTemplate(transactionManager);
+        this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
@@ -105,12 +112,16 @@ public class FlexReportsService {
             entity.setOriginalTimestamp(response.getTimestamp());
             entity.setDbUrl(environment.getProperty("SRCPROFIT_DB_URL"));
 
-            flexStatementResponseRepository.save(entity);
+            // Own transaction: a failed insert here must not leave a half-persisted entity (null id)
+            // in the caller's Hibernate session, which would break every later flush/query in the import.
+            // Also keeps the audit row even if the import itself rolls back.
+            newTransaction.executeWithoutResult(status -> flexStatementResponseRepository.save(entity));
             log.debug("Saved FlexStatementResponse to database: referenceCode={}, reportType={}, requestDate={}, dbUrl={}",
                     entity.getReferenceCode(), entity.getReportType(), entity.getRequestDate(), entity.getDbUrl());
         } catch (Exception e) {
             // Log error but don't fail the import process
-            log.debug("Failed to save FlexStatementResponse to database: {}", e.getMessage(), e);
+            log.error("Failed to save FlexStatementResponse to database (referenceCode={}, reportType={}): {}",
+                    response.getReferenceCode(), reportType, e.getMessage(), e);
         }
     }
 

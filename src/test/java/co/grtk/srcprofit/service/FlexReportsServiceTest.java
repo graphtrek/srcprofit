@@ -52,6 +52,9 @@ class FlexReportsServiceTest {
     @Mock
     private ObjectMapper objectMapper;
 
+    @Mock
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
     @InjectMocks
     private FlexReportsService flexReportsService;
 
