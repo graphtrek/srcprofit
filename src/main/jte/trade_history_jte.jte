@@ -53,7 +53,7 @@
                                     <th scope="col">DaysLeft</th>
                                     <th scope="col">Qty</th>
                                     <th scope="col">Value</th>
-                                    <th scope="col">MrktValue</th>
+                                    <th scope="col">BreakEven</th>
                                     <th scope="col">Price</th>
                                     <th scope="col">P&L</th>
                                     <th scope="col">Type</th>
@@ -71,7 +71,7 @@
                                         <td>${option.getDaysLeft()}</td>
                                         <td>${option.getQuantity()}</td>
                                         <td class="currency-usd">${option.getPositionValue()}</td>
-                                        <td class="currency-usd">${option.getMarketValue()}</td>
+                                        <td class="currency-usd">${option.getBreakEven()}</td>
                                         <td class="currency-usd">${option.getTradePrice()}</td>
 
                                         <td class="currency-usd">${option.getRealizedProfitOrLoss()}</td>

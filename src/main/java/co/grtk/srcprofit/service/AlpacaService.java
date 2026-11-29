@@ -78,7 +78,38 @@ public class AlpacaService {
         return alpacaQuotesDto;
     }
 
+    private static final java.util.regex.Pattern INVALID_SYMBOL =
+            java.util.regex.Pattern.compile("invalid symbol: ([A-Za-z0-9.\\-]+)");
+    private static final int MAX_INVALID_SYMBOL_RETRIES = 10;
+
+    /**
+     * Fetches stock snapshots. Alpaca rejects the WHOLE request with 400 "invalid symbol: X" if one
+     * symbol is unknown (e.g. IBKR's adjusted option roots such as "ETHA1"). Drop the offending symbol
+     * and retry so one bad ticker doesn't block quotes (and the option refresh after it) for everything else.
+     */
     public AlpacaMarketDataDto getMarketDataSnapshot(String symbolsCsv) {
+        java.util.List<String> symbols = new java.util.ArrayList<>(
+                java.util.Arrays.stream(symbolsCsv.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList());
+        for (int attempt = 0; ; attempt++) {
+            if (symbols.isEmpty()) {
+                AlpacaMarketDataDto empty = new AlpacaMarketDataDto();
+                empty.setQuotes(new java.util.HashMap<>());
+                return empty;
+            }
+            try {
+                return fetchMarketDataSnapshot(String.join(",", symbols));
+            } catch (org.springframework.web.client.HttpClientErrorException.BadRequest e) {
+                java.util.regex.Matcher m = INVALID_SYMBOL.matcher(String.valueOf(e.getResponseBodyAsString()));
+                if (!m.find() || attempt >= MAX_INVALID_SYMBOL_RETRIES
+                        || !symbols.removeIf(sym -> sym.equalsIgnoreCase(m.group(1)))) {
+                    throw e;
+                }
+                log.warn("Alpaca rejected symbol '{}' - skipping it and retrying snapshot request", m.group(1));
+            }
+        }
+    }
+
+    private AlpacaMarketDataDto fetchMarketDataSnapshot(String symbolsCsv) {
         Map<String, AlpacaSingleAssetDto> quotes = alpacaRestClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/v2/stocks/snapshots")
