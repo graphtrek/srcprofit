@@ -34,6 +34,7 @@ import static org.apache.commons.csv.CSVParser.parse;
 @Service
 public class FlexCashTransactionService {
     private static final Logger log = LoggerFactory.getLogger(FlexCashTransactionService.class);
+    private static final DateTimeFormatter FLEX_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd;HHmmss");
 
     private final FlexCashTransactionRepository flexCashTransactionRepository;
 
@@ -210,6 +211,13 @@ public class FlexCashTransactionService {
             String trimmed = value.trim();
             if (trimmed.isEmpty()) {
                 return null;
+            }
+            // IBKR sends a bare date for entries without a time of day: stored as midnight
+            if (trimmed.length() == 10) {
+                return LocalDate.parse(trimmed).atStartOfDay();
+            }
+            if (trimmed.indexOf(';') >= 0) {
+                return LocalDateTime.parse(trimmed, FLEX_DATE_TIME);
             }
             try {
                 return LocalDateTime.parse(trimmed, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));

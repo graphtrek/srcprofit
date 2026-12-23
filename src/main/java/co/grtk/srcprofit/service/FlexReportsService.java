@@ -54,7 +54,6 @@ import java.util.List;
 @Service
 public class FlexReportsService {
     private static final Logger log = LoggerFactory.getLogger(FlexReportsService.class);
-    private static final int MAX_RETRY_ATTEMPTS = 5;
     private static final long WAIT_FOR_REPORT_MS = 15000;  // 15 seconds
 
     private final IbkrService ibkrService;
@@ -103,7 +102,10 @@ public class FlexReportsService {
      */
     private void saveFlexStatementResponse(FlexStatementResponse response, String reportType) {
         try {
-            FlexStatementResponseEntity entity = new FlexStatementResponseEntity();
+            // IBKR can hand out the same reference code again for a repeated request: reuse that row
+            FlexStatementResponseEntity existing =
+                    flexStatementResponseRepository.findByReferenceCode(response.getReferenceCode());
+            FlexStatementResponseEntity entity = existing != null ? existing : new FlexStatementResponseEntity();
             entity.setReferenceCode(response.getReferenceCode());
             entity.setRequestDate(response.getTimestamp());
             entity.setStatus(response.getStatus());

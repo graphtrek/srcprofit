@@ -146,6 +146,8 @@ public class AlpacaService {
             log.info("getAsset /v2/assets/{} - Symbol: {}, Tradable: {}, Marginable: {}",
                     symbol, assetDto.getSymbol(), assetDto.getTradable(), assetDto.getMarginable());
             return assetDto;
+        } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+            throw e; // expected for symbols Alpaca doesn't list, the caller decides how to report it
         } catch (Exception e) {
             log.error("Error fetching asset metadata for symbol: {}", symbol, e);
             throw e;
@@ -210,6 +212,11 @@ public class AlpacaService {
                 instrumentRepository.save(instrument);
                 refreshedCount++;
                 log.debug("Refreshed Alpaca metadata for ticker: {}", instrument.getTicker());
+            } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+                // e.g. IBKR's adjusted option roots ("ETHA1"). Mark as checked so it's retried daily, not every run.
+                instrument.setAlpacaMetadataUpdatedAt(Instant.now());
+                instrumentRepository.save(instrument);
+                log.warn("Alpaca has no asset for ticker {}, skipping", instrument.getTicker());
             } catch (Exception e) {
                 log.warn("Failed to refresh Alpaca metadata for ticker {}: {}",
                         instrument.getTicker(), e.getMessage());

@@ -17,6 +17,8 @@ import java.util.List;
 @Service
 public class IbkrService {
     private static final Logger log = LoggerFactory.getLogger(IbkrService.class);
+    private static final int FLEX_STATEMENT_MAX_ATTEMPTS = 5;
+    long flexRetryWaitMs = 15000;
 
     private final RestClient ibkrRestClient;
     private final RestClient ibkrFlexRestClient;
@@ -76,15 +78,39 @@ public class IbkrService {
         return response;
     }
 
+    /**
+     * Downloads a generated FLEX statement. While IBKR is still generating it (error 1019),
+     * an XML status document is returned instead of the CSV, so wait and ask again.
+     *
+     * @throws IllegalStateException if IBKR reports another error, or the statement is still not ready
+     */
     public String getFlexWebServiceGetStatement(String url, String referenceCode) {
         String uri = url +
                 "?t=" +
                 environment.getRequiredProperty("IBKR_FLEX_API_TOKEN") +
                 "&q=" + referenceCode + "&v=3";
         log.debug("getFlexQuery uri:{}", uri);
-        return ibkrFlexRestClient.get().uri(uri)
-                .retrieve()
-                .body(String.class);
+        for (int attempt = 1; ; attempt++) {
+            String body = ibkrFlexRestClient.get().uri(uri)
+                    .retrieve()
+                    .body(String.class);
+            if (body != null && !body.stripLeading().startsWith("<")) {
+                return body;
+            }
+            boolean inProgress = body != null && body.contains("<ErrorCode>1019</ErrorCode>");
+            if (!inProgress || attempt >= FLEX_STATEMENT_MAX_ATTEMPTS) {
+                throw new IllegalStateException("FLEX GetStatement for reference code " + referenceCode
+                        + " returned no statement after " + attempt + " attempt(s): " + body);
+            }
+            log.info("FLEX statement {} still generating, attempt {}/{}",
+                    referenceCode, attempt, FLEX_STATEMENT_MAX_ATTEMPTS);
+            try {
+                Thread.sleep(flexRetryWaitMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while waiting for FLEX statement " + referenceCode, e);
+            }
+        }
     }
 
     public List<IbkrTradeExecutionDto> getLatestTrades() {
