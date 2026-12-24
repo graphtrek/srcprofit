@@ -197,7 +197,8 @@ public class OptionService {
                         OptionEntity::getTradeDate,
                         Collectors.reducing(
                                 BigDecimal.ZERO,
-                                option -> BigDecimal.valueOf(option.getTradePrice() * abs(option.getQuantity())),
+                                // tradePrice is the net cash of the whole trade, not per contract
+                                option -> BigDecimal.valueOf(option.getTradePrice()),
                                 BigDecimal::add
                         )
                 ));

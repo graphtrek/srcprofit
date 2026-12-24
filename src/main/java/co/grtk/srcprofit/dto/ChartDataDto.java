@@ -35,6 +35,8 @@ public class ChartDataDto {
     Map<LocalDate, BigDecimal> dailyOptions;
     String dailyOptionsCsv;
 
+    private CashFlowDto cashFlows;
+
     public ChartDataDto(Interval interval) {
         LocalDate now = LocalDate.now();
         switch (interval) {
@@ -51,6 +53,21 @@ public class ChartDataDto {
             case YEAR:
                 this.startDate = now.with(TemporalAdjusters.firstDayOfYear());
                 this.endDate = now.with(TemporalAdjusters.lastDayOfYear());
+                this.interval = interval;
+                break;
+            case LAST_3_MONTHS:
+                this.startDate = now.minusMonths(3);
+                this.endDate = now;
+                this.interval = interval;
+                break;
+            case LAST_6_MONTHS:
+                this.startDate = now.minusMonths(6);
+                this.endDate = now;
+                this.interval = interval;
+                break;
+            case LAST_YEAR:
+                this.startDate = now.minusYears(1);
+                this.endDate = now;
                 this.interval = interval;
                 break;
             default:
@@ -188,6 +205,14 @@ public class ChartDataDto {
         }
         String[] values = dailyOptionsCsv.split(",");
         return parseDouble(values[values.length - 1], 0.0);
+    }
+
+    public CashFlowDto getCashFlows() {
+        return cashFlows;
+    }
+
+    public void setCashFlows(CashFlowDto cashFlows) {
+        this.cashFlows = cashFlows;
     }
 
     public String getNavDatesCsv() {

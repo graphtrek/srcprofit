@@ -43,7 +43,7 @@
                                     <tr style="cursor: pointer;">
                                         <td>${txn.getReportDateStr()}</td>
                                         <td>${txn.getType()}</td>
-                                        <td class="currency-usd-int">${txn.getAmount()}</td>
+                                        <td>${txn.getAmount()}</td>
                                         <td>${txn.getCurrency()}</td>
                                         <td>${txn.getDescription()}</td>
                                         <td>${txn.getSymbol()}</td>
@@ -78,14 +78,9 @@
     $( document ).ready(function() {
         console.log( "FLEX Cash Transactions page ready!" );
 
-        const currencyFormatter0 = new Intl.NumberFormat('en-US', {
+        const currencyFormatter = new Intl.NumberFormat('en-US', {
             style: 'currency',
-            currency: 'USD',
-            maximumFractionDigits: 0
-        });
-
-        $('.currency-usd-int').each(function () {
-            $(this).text(currencyFormatter0.format($(this).text()));
+            currency: 'USD'
         });
 
         function datatable() {
@@ -95,6 +90,13 @@
                 perPageSelect: [5, 10, 15, ["All", -1]],
                 pageLength: -1,
                 order: [[0, 'desc']], // Report Date column, descending (most recent first)
+                // Format for display only, so sorting and the total use the exact amounts
+                columnDefs: [{
+                    targets: 2,
+                    render: function (data, type) {
+                        return type === 'display' ? currencyFormatter.format(data) : data;
+                    }
+                }],
                 footerCallback: function (row, data, start, end, display) {
                     var api = this.api();
 
@@ -111,22 +113,7 @@
                             return floatVal(a) + floatVal(b);
                         }, 0);
 
-                    // var formatCurrency = function(value) {
-                    //     return new Intl.NumberFormat('en-US', {
-                    //         style: 'currency',
-                    //         currency: 'USD',
-                    //         maximumFractionDigits: 2
-                    //     }).format(value);
-                    // };
-                    // Format currency values as integers (for CostBase and P&L)
-                    var formatCurrencyInt = function(value) {
-                        return new Intl.NumberFormat('en-US', {
-                            style: 'currency',
-                            currency: 'USD',
-                            maximumFractionDigits: 0
-                        }).format(value);
-                    };
-                    $(api.column(2).footer()).html('<strong>' + formatCurrencyInt(amountTotal) + '</strong>');
+                    $(api.column(2).footer()).html('<strong>' + currencyFormatter.format(amountTotal) + '</strong>');
                 }
             });
 

@@ -1,10 +1,12 @@
 package co.grtk.srcprofit.controller;
 
+import co.grtk.srcprofit.dto.CashFlowDto;
 import co.grtk.srcprofit.dto.ChartDataDto;
 import co.grtk.srcprofit.dto.DashboardDto;
 import co.grtk.srcprofit.dto.InstrumentDto;
 import co.grtk.srcprofit.dto.PositionDto;
 import co.grtk.srcprofit.mapper.Interval;
+import co.grtk.srcprofit.mapper.MapperUtils;
 import co.grtk.srcprofit.service.InstrumentService;
 import co.grtk.srcprofit.service.NetAssetValueService;
 import co.grtk.srcprofit.service.OpenPositionService;
@@ -80,6 +82,12 @@ public class HomeController {
         model.addAttribute(MODEL_ATTRIBUTE_DAILY_CASH_VALUES, chartDataDto.getDailyCashCsv());
         model.addAttribute(MODEL_ATTRIBUTE_DAILY_STOCK_VALUES, chartDataDto.getDailyStockCsv());
         model.addAttribute(MODEL_ATTRIBUTE_DAILY_OPTION_VALUES, chartDataDto.getDailyOptionsCsv());
+
+        CashFlowDto cashFlows = chartDataDto.getCashFlows();
+        model.addAttribute("cashFlows", cashFlows);
+        model.addAttribute("netDepositsCsv", MapperUtils.getValuesCsv(cashFlows.netDeposits()));
+        model.addAttribute("dividendsCsv", MapperUtils.getValuesCsv(cashFlows.dividendIncome()));
+        model.addAttribute("interestCsv", MapperUtils.getValuesCsv(cashFlows.interestIncome()));
 
         List<InstrumentDto> instruments = instrumentService.findByTickers( Arrays.asList("QQQ", "GDX", "IBIT"));
         DashboardDto dashboardDto = new DashboardDto();

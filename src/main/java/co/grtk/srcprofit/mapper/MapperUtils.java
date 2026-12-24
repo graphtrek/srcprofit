@@ -104,7 +104,7 @@ public class MapperUtils {
         return map.keySet().stream()
                 .sorted()
                 .map(date -> "\"" + date.toString() + "\"")
-                .reduce("", (a, b) -> a + "," + b);
+                .collect(Collectors.joining(","));
     }
 
     public static String getValuesCsv(Map<LocalDate, BigDecimal> map) {

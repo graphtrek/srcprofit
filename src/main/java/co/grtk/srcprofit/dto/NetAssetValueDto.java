@@ -1,5 +1,6 @@
 package co.grtk.srcprofit.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static co.grtk.srcprofit.mapper.MapperUtils.getLocalDateAsString;
@@ -14,8 +15,13 @@ public class NetAssetValueDto {
     Double dividendAccruals;
     Double interestAccruals;
     Double dailyPremium;
-    Double roi;
-    Double averageCash;
+    /** Time-weighted return since the first report date, percent. */
+    BigDecimal roi;
+    /** roi projected to a year, percent; null during the first year. */
+    BigDecimal annualizedRoi;
+    /** Cumulative premium per average net asset value, percent. */
+    BigDecimal premiumYield;
+    BigDecimal averageNav;
 
     public String getReportDateStr() {
         return getLocalDateAsString(reportDate);
@@ -93,20 +99,36 @@ public class NetAssetValueDto {
         this.dailyPremium = dailyPremium;
     }
 
-    public Double getRoi() {
+    public BigDecimal getRoi() {
         return roi;
     }
 
-    public void setRoi(Double roi) {
+    public void setRoi(BigDecimal roi) {
         this.roi = roi;
     }
 
-    public Double getAverageCash() {
-        return averageCash;
+    public BigDecimal getAnnualizedRoi() {
+        return annualizedRoi;
     }
 
-    public void setAverageCash(Double averageCash) {
-        this.averageCash = averageCash;
+    public void setAnnualizedRoi(BigDecimal annualizedRoi) {
+        this.annualizedRoi = annualizedRoi;
+    }
+
+    public BigDecimal getPremiumYield() {
+        return premiumYield;
+    }
+
+    public void setPremiumYield(BigDecimal premiumYield) {
+        this.premiumYield = premiumYield;
+    }
+
+    public BigDecimal getAverageNav() {
+        return averageNav;
+    }
+
+    public void setAverageNav(BigDecimal averageNav) {
+        this.averageNav = averageNav;
     }
 
     @Override
