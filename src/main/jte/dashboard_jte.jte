@@ -15,6 +15,10 @@
 @param String stockCsv
 @param String optionsCsv
 @param LocalDate reportDate
+@param co.grtk.srcprofit.dto.CashFlowDto cashFlows
+@param String netDepositsCsv
+@param String dividendsCsv
+@param String interestCsv
 
 <div class="pagetitle">
     <h1>Dashboard</h1>
@@ -362,6 +366,33 @@
                                        hx-on::afterRequest="console.log('GET /dashboard/year');">This Year</a>
                                 </li>
                                 <li>
+                                    <a class="dropdown-item" href="#"
+                                       hx-indicator="#spinner"
+                                       hx-get="/dashboard/3m"
+                                       hx-trigger="click"
+                                       hx-target="#main"
+                                       hx-swap="innerHTML"
+                                       hx-on::afterRequest="console.log('GET /dashboard/3m');">Last 3 Months</a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="#"
+                                       hx-indicator="#spinner"
+                                       hx-get="/dashboard/6m"
+                                       hx-trigger="click"
+                                       hx-target="#main"
+                                       hx-swap="innerHTML"
+                                       hx-on::afterRequest="console.log('GET /dashboard/6m');">Last 6 Months</a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="#"
+                                       hx-indicator="#spinner"
+                                       hx-get="/dashboard/1y"
+                                       hx-trigger="click"
+                                       hx-target="#main"
+                                       hx-swap="innerHTML"
+                                       hx-on::afterRequest="console.log('GET /dashboard/1y');">Last 1 Year</a>
+                                </li>
+                                <li>
                                     <a class="dropdown-item" href="/dashboard/all"
                                        hx-indicator="#spinner"
                                        hx-get="/dashboard/all"
@@ -381,6 +412,13 @@
                                 <span class="badge" style="background-color: #ff771d; color: #fff;">Cash: <span class="currency-usd">${positionDto.getCash()}</span></span>
                                 <span class="badge" style="background-color: #4154f1; color: #fff;">Stock: <span class="currency-usd">${positionDto.getStock()}</span></span>
                                 <span class="badge" style="background-color: #f14161; color: #fff;">Options: <span class="currency-usd">${positionDto.getOptions()}</span></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <span class="badge" style="background-color: #0d6efd; color: #fff;">Deposits: <span class="currency-usd">${cashFlows.deposits()}</span></span>
+                                <span class="badge" style="background-color: #6c757d; color: #fff;">Withdrawals: <span class="currency-usd">${cashFlows.withdrawals()}</span></span>
+                                <span class="badge" style="background-color: #20c997; color: #fff;">Dividends: <span class="currency-usd">${cashFlows.dividends()}</span></span>
+                                <span class="badge" style="background-color: #6f42c1; color: #fff;">Interest: <span class="currency-usd">${cashFlows.interest()}</span></span>
                             </div>
 
                             <!-- Premium Chart -->
@@ -423,6 +461,9 @@
         const dailyCash = [$unsafe{cashCsv}];
         const dailyStock = [$unsafe{stockCsv}];
         const dailyOptions = [$unsafe{optionsCsv}];
+        const dailyNetDeposits = [$unsafe{netDepositsCsv}];
+        const dailyDividends = [$unsafe{dividendsCsv}];
+        const dailyInterest = [$unsafe{interestCsv}];
         const dates = [$unsafe{datesCsv}];
         const navDates = [$unsafe{navDatesCsv}];
 
@@ -492,6 +533,18 @@
                     {
                         name: 'Options',
                         data: dailyOptions
+                    },
+                    {
+                        name: 'Net Deposits',
+                        data: dailyNetDeposits
+                    },
+                    {
+                        name: 'Dividends',
+                        data: dailyDividends
+                    },
+                    {
+                        name: 'Interest',
+                        data: dailyInterest
                     }
                 ],
                 chart: {
@@ -504,7 +557,7 @@
                 markers: {
                     size: 0
                 },
-                colors: [ '#2eca6a','#ff771d','#4154f1','#f14161'],
+                colors: [ '#2eca6a','#ff771d','#4154f1','#f14161','#0d6efd','#20c997','#6f42c1'],
                 fill: {
                     type: "gradient",
                     gradient: {

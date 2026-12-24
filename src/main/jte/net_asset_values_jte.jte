@@ -49,8 +49,10 @@
                                     <th scope="col">Cash</th>
                                     <th scope="col">Stock</th>
                                     <th scope="col">Premium</th>
-                                    <th scope="col">AvrgCash</th>
-                                    <th scope="col">R.O.I</th>
+                                    <th scope="col">Avrg NAV</th>
+                                    <th scope="col">Premium Yield %</th>
+                                    <th scope="col">R.O.I % (TWR)</th>
+                                    <th scope="col">Annualized %</th>
                                     <th scope="col">Options</th>
                                     <th scope="col">Dividend Accruals</th>
                                     <th scope="col">Interest Accruals</th>
@@ -65,8 +67,10 @@
                                         <td class="currency-usd">${nav.getCash()}</td>
                                         <td class="currency-usd">${nav.getStock()}</td>
                                         <td class="currency-usd">${nav.getDailyPremium()}</td>
-                                        <td class="currency-usd">${nav.getAverageCash()}</td>
+                                        <td class="currency-usd">${nav.getAverageNav()}</td>
+                                        <td>${nav.getPremiumYield()}</td>
                                         <td>${nav.getRoi()}</td>
+                                        <td>${nav.getAnnualizedRoi()}</td>
                                         <td class="currency-usd">${nav.getOptions()}</td>
                                         <td class="currency-usd">${nav.getDividendAccruals()}</td>
                                         <td class="currency-usd">${nav.getInterestAccruals()}</td>
