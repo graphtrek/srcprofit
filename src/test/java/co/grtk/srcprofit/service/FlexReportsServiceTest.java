@@ -38,6 +38,9 @@ class FlexReportsServiceTest {
     private OptionService optionService;
 
     @Mock
+    private StockTradeService stockTradeService;
+
+    @Mock
     private NetAssetValueService netAssetValueService;
 
     @Mock

@@ -113,6 +113,18 @@
               <span>Open Positions</span>
             </a>
         </li><!-- End Open Positions -->
+        <li class="nav-item">
+            <a class="nav-link collapsed" href="#"
+               hx-indicator="#spinner"
+               hx-get="/costbasis"
+               hx-trigger="click"
+               hx-target="#main"
+               hx-swap="innerHTML"
+               hx-on::afterRequest="console.log('GET /costbasis')">
+              <i class="bi bi-calculator"></i>
+              <span>Cost Basis Calc</span>
+            </a>
+        </li><!-- End Cost Basis -->
 
 <%--        <li class="nav-item">
             <a class="nav-link collapsed" href="#"

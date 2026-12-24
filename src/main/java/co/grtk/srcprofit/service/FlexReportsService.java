@@ -58,6 +58,7 @@ public class FlexReportsService {
 
     private final IbkrService ibkrService;
     private final OptionService optionService;
+    private final StockTradeService stockTradeService;
     private final NetAssetValueService netAssetValueService;
     private final OpenPositionService openPositionService;
     private final FlexCashTransactionService flexCashTransactionService;
@@ -70,6 +71,7 @@ public class FlexReportsService {
 
     public FlexReportsService(IbkrService ibkrService,
                               OptionService optionService,
+                              StockTradeService stockTradeService,
                               NetAssetValueService netAssetValueService,
                               OpenPositionService openPositionService,
                               FlexCashTransactionService flexCashTransactionService,
@@ -80,6 +82,7 @@ public class FlexReportsService {
                               PlatformTransactionManager transactionManager) {
         this.ibkrService = ibkrService;
         this.optionService = optionService;
+        this.stockTradeService = stockTradeService;
         this.netAssetValueService = netAssetValueService;
         this.openPositionService = openPositionService;
         this.flexCashTransactionService = flexCashTransactionService;
@@ -171,6 +174,7 @@ public class FlexReportsService {
             File file = new File(userHome + "/FLEX_TRADES_" + flexTradesResponse.getReferenceCode() + ".csv");
             FileUtils.write(file, flexTradesQuery, CharsetNames.CS_UTF8);
             var csvImportResult = optionService.saveCSV(flexTradesQuery);
+            stockTradeService.saveCSV(flexTradesQuery);
             // Update entity with monitoring fields
             FlexStatementResponseEntity entity = flexStatementResponseRepository.findByReferenceCode(flexTradesResponse.getReferenceCode());
             if (entity != null) {
