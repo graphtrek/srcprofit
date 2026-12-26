@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -83,6 +84,36 @@ class CostBasisServiceTest {
         assertThat(row.premium()).isEqualByComparingTo("150");
         assertThat(row.total()).isEqualByComparingTo("2650");
         assertThat(row.lines()).extracting(CostBasisViewDto.Line::label).contains("Closed options");
+    }
+
+    @Test
+    void openLinesShowTheirCurrentMarketValue() {
+        OpenPositionEntity call = put("AG", 3L, "-1", 30);
+        call.setPutCall("C");
+        call.setMarkPrice(1.5);
+        OpenPositionEntity stock = stock("AG", "100", 2800);
+        stock.setMarkPrice(32.0);
+        positions(stock, call);
+        options(option("AG", 2L, 100.0), option("AG", 2L, -40.0), option("AG", 3L, 90.0));
+        trades(trade("AG", "100", "-2800", 1));
+
+        CostBasisViewDto row = singleRow();
+
+        assertThat(row.lines()).extracting(CostBasisViewDto.Line::marketValue)
+                .containsExactly(new BigDecimal("3200.00"), new BigDecimal("-150.00"), null);
+    }
+
+    @Test
+    void closeWithoutItsOpeningTradeIsLeftOut() {
+        positions(stock("PLTR", "100", 1800));
+        OptionEntity buyback = option("PLTR", 1L, -4095.71);
+        buyback.setStatus(OptionStatus.CLOSED);
+        buyback.setRealizedProfitOrLoss(321.46);
+        options(buyback, option("PLTR", 2L, 90.0));
+        when(optionRepository.findConidsClosedWithoutOpen()).thenReturn(Set.of(1L));
+        trades(trade("PLTR", "100", "-1800", 1));
+
+        assertThat(singleRow().premium()).isEqualByComparingTo("90");
     }
 
     @Test

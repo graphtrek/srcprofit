@@ -1,11 +1,13 @@
 @import co.grtk.srcprofit.dto.CostBasisPeriod
 @import co.grtk.srcprofit.dto.CostBasisReportDto
 @import co.grtk.srcprofit.dto.CostBasisViewDto
+@import co.grtk.srcprofit.dto.PeriodResultDto
 @import java.text.NumberFormat
 @import java.util.Locale
 
 @param CostBasisReportDto report
 @param CostBasisPeriod period
+@param PeriodResultDto periodResult = null
 
 !{var usd = NumberFormat.getCurrencyInstance(Locale.US);}
 !{var index = 0;}
@@ -56,6 +58,18 @@
                     </div>
                     <button type="button" id="costBasisPnlChart" class="btn btn-sm btn-primary mb-3 ms-2"
                             data-period="${period.label()}">P&amp;L chart</button>
+
+                    @if(periodResult != null)
+                        <div class="alert ${periodResult.result().signum() < 0 ? "alert-warning" : "alert-success"} py-2">
+                            <strong>Account result, ${period.label()}: ${usd.format(periodResult.result())}</strong>
+                            <div class="small">
+                                Account value ${usd.format(periodResult.endValue())} (${periodResult.endDate().toString()})
+                                − ${usd.format(periodResult.startValue())} (${periodResult.startDate().toString()})
+                                − deposits and withdrawals ${usd.format(periodResult.deposits())}
+                            </div>
+                        </div>
+                    @endif
+                    <div class="small text-muted mb-3">The table is not a result of the selected period: what is still held counts from its purchase.</div>
 
                     <table id="datatableCostBasis" class="table table-striped table-sm costbasis">
                         <thead>
@@ -128,7 +142,7 @@
                         </tbody>
                         <tfoot>
                         <tr>
-                            <th class="text-end">Total:</th>
+                            <th class="text-end">Listed total:</th>
                             <th></th>
                             <th></th>
                             <th></th>
@@ -186,6 +200,7 @@
                                     <th>Purchase</th>
                                     <th>Premium</th>
                                     <th>Dividend</th>
+                                    <th>Market value</th>
                                 </tr>
                                 </thead>
                                 <tbody>
@@ -196,6 +211,7 @@
                                         <td>${line.purchaseValue() != null ? usd.format(line.purchaseValue()) : ""}</td>
                                         <td>${line.premium() != null ? usd.format(line.premium()) : ""}</td>
                                         <td>${line.adjustment() != null ? usd.format(line.adjustment()) : ""}</td>
+                                        <td>${line.marketValue() != null ? usd.format(line.marketValue()) : ""}</td>
                                     </tr>
                                 @endfor
                                 </tbody>

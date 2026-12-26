@@ -1,6 +1,8 @@
+@import co.grtk.srcprofit.dto.CostBasisPeriod
 @import co.grtk.srcprofit.dto.PositionDto
 @import co.grtk.srcprofit.entity.OptionStatus
 
+@import java.time.LocalDate
 @import java.util.List
 @param List<PositionDto> closedPositions
 
@@ -25,22 +27,24 @@
                 <div class="col-12">
                     <div class="card recent-sales overflow-auto">
 
-                        <div class="filter">
-                            <a class="icon" href="#" data-bs-toggle="dropdown"><i class="bi bi-three-dots"></i></a>
-                            <ul class="dropdown-menu dropdown-menu-end dropdown-menu-arrow" id="tradeHistoryFilter">
-                                <li class="dropdown-header text-start">
-                                    <h6>Filter</h6>
-                                </li>
-
-                                <li><a class="dropdown-item" href="#" data-filter="week">This Week</a></li>
-                                <li><a class="dropdown-item" href="#" data-filter="month">This Month</a></li>
-                                <li><a class="dropdown-item" href="#" data-filter="year">This Year</a></li>
-                                <li><a class="dropdown-item" href="#" data-filter="all">All</a></li>
-                            </ul>
-                        </div>
-
                         <div class="card-body">
                             <h5 class="card-title">Closed Positions <span></span></h5>
+
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <div id="tradeHistoryPeriod" class="btn-group btn-group-sm" role="group" aria-label="Period">
+                                    @for(CostBasisPeriod period : CostBasisPeriod.values())
+                                        <%-- an empty data-from means the period has no start --%>
+                                        <button type="button" class="btn ${period == CostBasisPeriod.ALL ? "btn-primary" : "btn-outline-primary"}"
+                                                data-from="${period.start(LocalDate.now()) == null ? "" : period.start(LocalDate.now()).toString()}">${period.label()}</button>
+                                    @endfor
+                                </div>
+                                <select id="tradeHistoryTicker" class="form-select form-select-sm w-auto" aria-label="Ticker">
+                                    <option value="">All tickers</option>
+                                    @for(String ticker : closedPositions.stream().map(PositionDto::getTicker).distinct().sorted().toList())
+                                        <option value="${ticker}">${ticker}</option>
+                                    @endfor
+                                </select>
+                            </div>
 
                             <table id="datatableTradeHistory" class="table table-striped">
                                 <thead>
@@ -62,7 +66,7 @@
                                 </thead>
                                 <tbody>
                                 @for(var option : closedPositions )
-                                    <tr style="cursor: pointer;">
+                                    <tr style="cursor: pointer;" data-conid="${option.getConid()}" data-ticker="${option.getTicker()}" data-trade-date="${option.getTradeDateString()}">
                                         <td style="color:${option.getColor()};">${option.getId()}</td>
                                         <td style="color:${option.getColor()};text-wrap: nowrap;">${option.getCode()}</td>
                                         <td class="text-uppercase">${option.getTicker()}</td>
@@ -72,15 +76,15 @@
                                         <td>${option.getQuantity()}</td>
                                         <td class="currency-usd">${option.getPositionValue()}</td>
                                         <td class="currency-usd">${option.getBreakEven()}</td>
-                                        <td class="currency-usd">${option.getTradePrice()}</td>
+                                        <td class="currency-usd" data-value="${option.getTradePrice()}">${option.getTradePrice()}</td>
 
-                                        <td class="currency-usd">${option.getRealizedProfitOrLoss()}</td>
+                                        <td class="currency-usd" data-value="${option.getRealizedProfitOrLoss()}">${option.getRealizedProfitOrLoss()}</td>
                                         @if(option.getQuantity() < 0)
                                             <td>${option.getType()} SELL</td>
                                         @else
                                             <td>${option.getType()} BUY</td>
                                         @endif
-                                        @if(option.getTradePrice() == 0 && option.getRealizedProfitOrLoss() == 0)
+                                        @if(option.getAssigned())
                                             <td class="badge" style="background-color: #6ea8fe;">ASSIGNED</td>
                                         @elseif(OptionStatus.PENDING.equals(option.getStatus()))
                                             <td class="badge bg-warning">${option.getStatus()}</td>
@@ -92,6 +96,23 @@
                                     </tr>
                                 @endfor
                                 </tbody>
+                                <tfoot>
+                                <tr>
+                                    <th></th>
+                                    <th></th>
+                                    <th class="text-end">Total:</th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                </tr>
+                                </tfoot>
                             </table>
 
                         </div>
@@ -131,6 +152,21 @@
                 perPageSelect: [5, 10, 15, ["All", -1]],
                 columnDefs: [{target: 1, visible: false, searchable: false}], // code hidden
                 order: [[3, 'desc'], [groupColumnHistory, 'asc']], // TradeDate desc, Symbol asc
+                footerCallback: function () {
+                    var api = this.api();
+                    var usd = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
+
+                    // Price, P&L: sum the unrounded values of all filtered rows
+                    [9, 10].forEach(function (column) {
+                        var total = api.cells(null, column, {search: 'applied'})
+                            .nodes()
+                            .toArray()
+                            .reduce(function (sum, cell) {
+                                return sum + Number(cell.dataset.value || 0);
+                            }, 0);
+                        $(api.column(column).footer()).html('<strong>' + usd.format(total) + '</strong>');
+                    });
+                },
                 drawCallback: function (settings) {
                     var api = this.api();
                     var rows = api.rows({ page: 'current' }).nodes();
@@ -151,6 +187,34 @@
                 }
             });
 
+            // Latest trade date per contract, so a period never splits an open/close pair
+            const lastTradeDates = {};
+            tableHistory.rows().nodes().toArray().forEach(function (row) {
+                const last = lastTradeDates[row.dataset.conid];
+                if (!last || row.dataset.tradeDate > last) {
+                    lastTradeDates[row.dataset.conid] = row.dataset.tradeDate;
+                }
+            });
+
+            // Period and ticker filter, ISO dates compare as strings
+            function applyFilters() {
+                const from = $('#tradeHistoryPeriod .btn-primary').data('from');
+                const ticker = $('#tradeHistoryTicker').val();
+                tableHistory.search.fixed('filters', (text, data, index) => {
+                    const row = tableHistory.row(index).node();
+                    return (!from || lastTradeDates[row.dataset.conid] >= from)
+                        && (!ticker || row.dataset.ticker === ticker);
+                });
+                tableHistory.draw();
+            }
+
+            $('#tradeHistoryPeriod button').on('click', function () {
+                $(this).addClass('btn-primary').removeClass('btn-outline-primary')
+                    .siblings().addClass('btn-outline-primary').removeClass('btn-primary');
+                applyFilters();
+            });
+            $('#tradeHistoryTicker').on('change', applyFilters);
+
             // Interactive group header click handler
             $('#datatableTradeHistory tbody').on('click', 'tr.group', function () {
                 var currentOrder = tableHistory.order()[0];
@@ -163,50 +227,16 @@
 
             // Keep existing row click handler - exclude group rows
             $('#datatableTradeHistory tbody').on('click', 'tr:not(.group)', function() {
-                const ticker = tableHistory.row(this).data()[2];
+                const rowData = tableHistory.row(this).data();
+                if (!rowData) {
+                    return; // "no matching records" row
+                }
+                const ticker = rowData[2];
                 console.log('GET  /getPosition/' + ticker);
                 htmx.ajax('GET', '/getPosition/' + ticker, '#main');
             });
         }
         datatable();
-
-        // Filter dropdown handler for Trade History
-        $('#tradeHistoryFilter').on('click', '.dropdown-item', function(e) {
-            e.preventDefault();
-            const filter = $(this).data('filter');
-            let startDate;
-            const today = new Date();
-
-            switch(filter) {
-                case 'week':
-                    startDate = new Date(today);
-                    startDate.setDate(today.getDate() - 7);
-                    break;
-                case 'month':
-                    startDate = new Date(today);
-                    startDate.setMonth(today.getMonth() - 1);
-                    break;
-                case 'year':
-                    startDate = new Date(today);
-                    startDate.setFullYear(today.getFullYear() - 1);
-                    break;
-                case 'all':
-                    // Load all without date filter
-                    htmx.ajax('GET', '/tradehistory', {
-                        target: '#main',
-                        swap: 'innerHTML'
-                    });
-                    return;
-            }
-
-            if (startDate) {
-                htmx.ajax('POST', '/tradehistoryFromDate', {
-                    target: '#main',
-                    swap: 'innerHTML',
-                    values: { tradeDate: startDate.toISOString().split('T')[0] }
-                });
-            }
-        });
 
         totalSeconds = 0;
     });

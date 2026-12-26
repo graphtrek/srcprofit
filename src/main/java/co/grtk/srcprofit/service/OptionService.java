@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -96,8 +97,39 @@ public class OptionService {
                         positionDto.setBreakEven(PositionCalculationHelper.calculateBreakEven(
                                 positionDto.getPositionValue(), positionDto.getTradePrice(), positionDto.getType()));
                     }
+                    if (isAssignment(entity)) {
+                        positionDto.setAssigned(true);
+                        positionDto.setRealizedProfitOrLoss(assignedPremium(entity, optionEntities));
+                    }
                     return positionDto;
                 }).toList();
+    }
+
+    /** A close without cash and without realized result: the option was assigned or exercised. */
+    private static boolean isAssignment(OptionEntity option) {
+        return OptionStatus.CLOSED.equals(option.getStatus())
+                && option.getTradePrice() != null && option.getTradePrice() == 0
+                && (option.getRealizedProfitOrLoss() == null || option.getRealizedProfitOrLoss() == 0);
+    }
+
+    /**
+     * IBKR moves the premium of an assigned option into the cost of the shares and reports no result.
+     * Returns the opening premium belonging to the assigned contracts.
+     */
+    private static double assignedPremium(OptionEntity assignment, List<OptionEntity> options) {
+        List<OptionEntity> opens = options.stream()
+                .filter(o -> OptionStatus.OPEN.equals(o.getStatus()) && o.getConid().equals(assignment.getConid()))
+                .toList();
+        int opened = opens.stream().mapToInt(o -> Math.abs(o.getQuantity())).sum();
+        if (opened == 0) {
+            return 0;
+        }
+        return opens.stream()
+                .map(o -> BigDecimal.valueOf(o.getTradePrice()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .multiply(BigDecimal.valueOf(Math.abs(assignment.getQuantity())))
+                .divide(BigDecimal.valueOf(opened), 2, RoundingMode.HALF_UP)
+                .doubleValue();
     }
 
     public List<OptionEntity> getAllOpenOptions(LocalDate startDate) {
@@ -191,8 +223,10 @@ public class OptionService {
     }
 
     private Map<LocalDate, BigDecimal> getDailyPremium( List<OptionEntity> options) {
+        Set<Long> unpaired = optionRepository.findConidsClosedWithoutOpen();
         Map<LocalDate, BigDecimal> dailyPremium = options.stream()
                 .filter(option -> option.getTradePrice() != null)
+                .filter(option -> !unpaired.contains(option.getConid()))
                 .collect(Collectors.groupingBy(
                         OptionEntity::getTradeDate,
                         Collectors.reducing(

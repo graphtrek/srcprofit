@@ -5,6 +5,7 @@ import co.grtk.srcprofit.dto.CostBasisPeriod;
 import co.grtk.srcprofit.mapper.MovingAverageMapper;
 import co.grtk.srcprofit.service.AlpacaService;
 import co.grtk.srcprofit.service.CostBasisService;
+import co.grtk.srcprofit.service.NetAssetValueService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,16 +22,20 @@ public class CostBasisController {
 
     private final CostBasisService costBasisService;
     private final AlpacaService alpacaService;
+    private final NetAssetValueService netAssetValueService;
 
-    public CostBasisController(CostBasisService costBasisService, AlpacaService alpacaService) {
+    public CostBasisController(CostBasisService costBasisService, AlpacaService alpacaService,
+                               NetAssetValueService netAssetValueService) {
         this.costBasisService = costBasisService;
         this.alpacaService = alpacaService;
+        this.netAssetValueService = netAssetValueService;
     }
 
     @GetMapping("/costbasis")
     public String costBasis(@RequestParam(defaultValue = "ALL") CostBasisPeriod period, Model model) {
         model.addAttribute("report", costBasisService.getReport(period));
         model.addAttribute("period", period);
+        model.addAttribute("periodResult", netAssetValueService.periodResult(period));
         return "costbasis_jte";
     }
 

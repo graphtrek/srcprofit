@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 @Repository
 public interface OptionRepository extends JpaRepository<OptionEntity, Long> {
@@ -30,13 +31,14 @@ public interface OptionRepository extends JpaRepository<OptionEntity, Long> {
             "ORDER BY o1.ticker")
     List<OptionEntity> findAllOpen(@Param("expirationDate") LocalDate expirationDate);
 
-    @Query("SELECT o1 " +
-            "FROM OptionEntity o1 " +
-            "LEFT JOIN OptionEntity o2 " +
-            "ON o1.conid = o2.conid  " +
-            "WHERE o1.status = 'CLOSED' AND o2.conid is NULL " +
-            "ORDER BY o1.tradeDate DESC")
-    List<OptionEntity> findAllClosedOnly();
+    /** Contracts with a closing trade but no opening trade: they are left out of every report. */
+    @Query("SELECT o.conid FROM OptionEntity o " +
+            "GROUP BY o.conid " +
+            "HAVING " +
+            "   SUM(CASE WHEN o.status = 'OPEN' THEN 1 ELSE 0 END) = 0 " +
+            "   AND " +
+            "   SUM(CASE WHEN o.status = 'CLOSED' THEN 1 ELSE 0 END) > 0")
+    Set<Long> findConidsClosedWithoutOpen();
 
     @Query("SELECT o1 " +
             "FROM OptionEntity o1 " +
@@ -72,13 +74,15 @@ public interface OptionRepository extends JpaRepository<OptionEntity, Long> {
     @Query("SELECT o1 " +
             "FROM OptionEntity o1 " +
             "JOIN FETCH o1.instrument i " +
-            "WHERE o1.tradeDate >= :tradeDate AND o1.conid IN (" +
+            "WHERE o1.conid IN (" +
             " SELECT o2.conid FROM OptionEntity o2 " +
             " GROUP by o2.conid " +
             " HAVING " +
             "   SUM(CASE WHEN o2.status = 'OPEN' THEN 1 ELSE 0 END) > 0 " +
             "   AND " +
-            "   SUM(CASE WHEN o2.status = 'CLOSED' THEN 1 ELSE 0 END) > 0) "
+            "   SUM(CASE WHEN o2.status = 'CLOSED' THEN 1 ELSE 0 END) > 0 " +
+            "   AND " +
+            "   MAX(o2.tradeDate) >= :tradeDate) "
     )
     List<OptionEntity> findAllClosedFromTradeDate(@Param("tradeDate") LocalDate tradeDate);
 

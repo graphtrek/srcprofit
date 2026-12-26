@@ -15,6 +15,10 @@ public interface NetAssetValueRepository extends JpaRepository<NetAssetValueEnti
 
     NetAssetValueEntity findTopByOrderByReportDateDesc();
 
+    NetAssetValueEntity findTopByReportDateBeforeOrderByReportDateDesc(LocalDate date);
+
+    NetAssetValueEntity findTopByOrderByReportDateAsc();
+
     @Query("SELECT n " +
             "FROM NetAssetValueEntity n " +
             "WHERE n.reportDate BETWEEN :startDate AND :endDate " +

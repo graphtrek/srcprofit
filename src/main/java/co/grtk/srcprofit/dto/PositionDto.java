@@ -57,6 +57,7 @@ public class PositionDto {
     Double callMarketVsObligationsPercentage;
     LocalDate earningDate;
     Boolean virtual = false; // Marks position as virtual (what-if scenario)
+    Boolean assigned = false; // Closing trade of an assigned (or exercised) option
 
     public String getTradeDateString() {
         return getLocalDateAsString(tradeDate);
@@ -156,6 +157,14 @@ public class PositionDto {
 
     public void setRealizedProfitOrLoss(Double realizedProfitOrLoss) {
         this.realizedProfitOrLoss = realizedProfitOrLoss;
+    }
+
+    public Boolean getAssigned() {
+        return assigned;
+    }
+
+    public void setAssigned(Boolean assigned) {
+        this.assigned = assigned;
     }
 
     public Integer getAnnualizedRoiPercent() {

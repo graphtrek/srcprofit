@@ -65,12 +65,17 @@ public record CostBasisViewDto(
         return part.multiply(BigDecimal.valueOf(100)).divide(whole, 1, RoundingMode.HALF_UP);
     }
 
-    /** Detail line of a symbol; a null amount means the column does not apply. */
+    /**
+     * Detail line of a symbol; a null amount means the column does not apply.
+     *
+     * marketValue: current value of an open holding, negative for sold options.
+     */
     public record Line(
             String label,
             BigDecimal quantity,
             BigDecimal purchaseValue,
             BigDecimal premium,
-            BigDecimal adjustment
+            BigDecimal adjustment,
+            BigDecimal marketValue
     ) {}
 }

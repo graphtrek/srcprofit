@@ -75,7 +75,9 @@ public class CostBasisService {
                 .collect(Collectors.groupingBy(CostBasisService::symbolOf, TreeMap::new, Collectors.toList()));
 
         // Manually entered plans (no account/conid, or pending) are not real cash flows
+        Set<Long> unpaired = optionRepository.findConidsClosedWithoutOpen();
         Map<String, List<OptionEntity>> options = optionRepository.findAllWithInstrument().stream()
+                .filter(o -> !unpaired.contains(o.getConid()))
                 .filter(o -> o.getAccount() != null && o.getConid() != null && o.getTicker() != null)
                 .filter(o -> o.getStatus() != OptionStatus.PENDING && o.getTradePrice() != null)
                 .collect(Collectors.groupingBy(o -> normalize(o.getTicker())));
@@ -180,8 +182,7 @@ public class CostBasisService {
                 .map(OpenPositionEntity::getConid)
                 .collect(Collectors.toSet());
         List<OptionEntity> options = inPeriod(allOptions, openConids, start);
-        Map<Long, BigDecimal> premiumByConid = options.stream()
-                .collect(Collectors.toMap(OptionEntity::getConid, o -> decimal(o.getTradePrice()), BigDecimal::add));
+        Map<Long, BigDecimal> premiumByConid = premiumByConid(options);
         BigDecimal premium = premiumByConid.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<OpenPositionEntity> stocks = positions.stream().filter(p -> "STK".equals(p.getAssetClass())).toList();
@@ -197,8 +198,10 @@ public class CostBasisService {
             }
             purchaseValue = cost;
             shares = held;
+            BigDecimal stockPrice = marketPrice(positions);
             lines.add(new CostBasisViewDto.Line("Stock",
-                    held, money(cost), null, null));
+                    held, money(cost), null, null,
+                    stockPrice != null ? money(stockPrice.multiply(held)) : null));
         }
 
         BigDecimal openPremium = BigDecimal.ZERO;
@@ -218,12 +221,12 @@ public class CostBasisService {
             BigDecimal ownPremium = premiumByConid.getOrDefault(option.getConid(), BigDecimal.ZERO);
             openPremium = openPremium.add(ownPremium);
             lines.add(new CostBasisViewDto.Line(label(option), option.getQuantity(),
-                    money(obligation), money(ownPremium), null));
+                    money(obligation), money(ownPremium), null, optionValue(option)));
         }
 
         BigDecimal closedPremium = premium.subtract(openPremium);
         if (closedPremium.signum() != 0) {
-            lines.add(new CostBasisViewDto.Line("Closed options", null, null, money(closedPremium), null));
+            lines.add(new CostBasisViewDto.Line("Closed options", null, null, money(closedPremium), null, null));
         }
 
         BigDecimal adjustment = BigDecimal.ZERO;
@@ -231,7 +234,7 @@ public class CostBasisService {
                 FlexCashTransactionEntity::getType, c -> decimal(c.getAmount()), BigDecimal::add, TreeMap::new));
         for (Map.Entry<String, BigDecimal> entry : byType.entrySet()) {
             adjustment = adjustment.add(entry.getValue());
-            lines.add(new CostBasisViewDto.Line(entry.getKey(), null, null, null, money(entry.getValue())));
+            lines.add(new CostBasisViewDto.Line(entry.getKey(), null, null, null, money(entry.getValue()), null));
         }
 
         BigDecimal total = purchaseValue.subtract(premium).subtract(adjustment);
@@ -321,14 +324,23 @@ public class CostBasisService {
             value = marketPrice.multiply(stockQuantity);
         }
         for (OpenPositionEntity option : openOptions) {
-            if (option.getMarkPrice() == null) {
+            BigDecimal optionValue = optionValue(option);
+            if (optionValue == null) {
                 return null;
             }
-            value = value.add(decimal(option.getMarkPrice())
-                    .multiply(option.getQuantity())
-                    .multiply(multiplierOf(option)));
+            value = value.add(optionValue);
         }
         return money(value.subtract(netCost));
+    }
+
+    /** Value of an open option at its IBKR mark, negative for sold contracts; null without a mark. */
+    private static BigDecimal optionValue(OpenPositionEntity option) {
+        if (option.getMarkPrice() == null) {
+            return null;
+        }
+        return money(decimal(option.getMarkPrice())
+                .multiply(option.getQuantity())
+                .multiply(multiplierOf(option)));
     }
 
     /** Signed open contract counts, e.g. "-2 PUT, +1 PUT, -1 CALL"; sold and bought are not netted. */
@@ -401,8 +413,7 @@ public class CostBasisService {
             complete = true;
         }
 
-        BigDecimal premium = options.stream()
-                .map(o -> decimal(o.getTradePrice()))
+        BigDecimal premium = premiumByConid(options).values().stream()
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal adjustment = cash.stream()
                 .map(c -> decimal(c.getAmount()))
@@ -421,15 +432,15 @@ public class CostBasisService {
 
         List<CostBasisViewDto.Line> lines = new ArrayList<>();
         if (!trades.isEmpty()) {
-            lines.add(new CostBasisViewDto.Line("Stock buy", null, money(paid), null, null));
+            lines.add(new CostBasisViewDto.Line("Stock buy", null, money(paid), null, null, null));
             lines.add(new CostBasisViewDto.Line("Stock sale: " + money(proceeds).toPlainString(),
-                    null, null, null, null));
+                    null, null, null, null, null));
         }
         if (!options.isEmpty()) {
-            lines.add(new CostBasisViewDto.Line("Closed options", null, null, money(premium), null));
+            lines.add(new CostBasisViewDto.Line("Closed options", null, null, money(premium), null, null));
         }
         if (adjustment.signum() != 0) {
-            lines.add(new CostBasisViewDto.Line("Dividends / tax", null, null, null, money(adjustment)));
+            lines.add(new CostBasisViewDto.Line("Dividends / tax", null, null, null, money(adjustment), null));
         }
 
         return new CostBasisViewDto(symbol, BigDecimal.ZERO, "closed", money(paid), money(premium),
@@ -470,6 +481,12 @@ public class CostBasisService {
             peak = peak.max(current);
         }
         return peak;
+    }
+
+    /** Net option cash per contract. */
+    private static Map<Long, BigDecimal> premiumByConid(List<OptionEntity> options) {
+        return options.stream().collect(Collectors.toMap(OptionEntity::getConid,
+                o -> decimal(o.getTradePrice()), BigDecimal::add));
     }
 
     private static BigDecimal premiumOf(Set<Long> conids, List<OptionEntity> options) {
