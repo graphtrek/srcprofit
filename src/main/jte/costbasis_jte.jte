@@ -1,9 +1,11 @@
+@import co.grtk.srcprofit.dto.CostBasisPeriod
 @import co.grtk.srcprofit.dto.CostBasisReportDto
 @import co.grtk.srcprofit.dto.CostBasisViewDto
 @import java.text.NumberFormat
 @import java.util.Locale
 
 @param CostBasisReportDto report
+@param CostBasisPeriod period
 
 !{var usd = NumberFormat.getCurrencyInstance(Locale.US);}
 !{var index = 0;}
@@ -31,6 +33,27 @@
             <div class="card recent-sales overflow-auto">
                 <div class="card-body">
                     <h5 class="card-title">Positions <span>| CostBasis = Purchase − Premium − Dividend</span></h5>
+
+                    <div class="small text-muted mb-3">
+                        <div><strong>Total ROI</strong> = P&amp;L ÷ capital × 100</div>
+                        <div><strong>Annual ROI</strong> = Total ROI × 365 ÷ days held (linear, not compounded)</div>
+                        <ul class="mb-0">
+                            <li>P&amp;L: what you would get by closing everything now (shares at market price, open options at IBKR mark), less purchase cost, plus premium and dividends. For closed symbols it is the realized result.</li>
+                            <li>Capital: the Purchase value (cost of held shares + strike value of sold puts). For closed symbols: the larger of the share purchases and the most cash securing sold puts at one time.</li>
+                            <li>Days held: from the first trade until today, at most the length of the selected period. For closed symbols: from the first to the last trade counted.</li>
+                            <li>Total row: sum of P&amp;L ÷ sum of capital. Its annual figure weights each symbol's capital by its days held.</li>
+                        </ul>
+                    </div>
+
+                    <div class="btn-group btn-group-sm mb-3" role="group" aria-label="Period">
+                        @for(CostBasisPeriod option : CostBasisPeriod.values())
+                            <button type="button" class="btn ${option == period ? "btn-primary" : "btn-outline-primary"}"
+                                    hx-indicator="#spinner"
+                                    hx-get="/costbasis?period=${option.name()}"
+                                    hx-target="#main"
+                                    hx-swap="innerHTML">${option.label()}</button>
+                        @endfor
+                    </div>
 
                     <table id="datatableCostBasis" class="table table-striped table-sm costbasis">
                         <thead>
@@ -121,6 +144,36 @@
                     !{index = 0;}
                     @for(CostBasisViewDto row : report.rows())
                         <template id="costbasis-detail-${index}">
+                            @if(!"closed".equals(row.openOptions()))
+                                <div class="d-flex flex-wrap gap-4 p-2">
+                                    <div>
+                                        <span class="text-muted">Premium + Dividend</span><br>
+                                        <strong>${usd.format(row.income())}</strong>
+                                    </div>
+                                    @if(row.incomeYieldPercent() != null)
+                                        <div>
+                                            <span class="text-muted">Yield on capital ${usd.format(row.roiCapital())}</span><br>
+                                            <strong>${row.incomeYieldPercent().toPlainString()}%</strong>
+                                            @if(row.annualizedIncomeYieldPercent() != null)
+                                                (${row.annualizedIncomeYieldPercent().toPlainString()}% a year)
+                                            @endif
+                                        </div>
+                                    @endif
+                                    @if(row.marketYieldPercent() != null)
+                                        <div>
+                                            <span class="text-muted">Yield of market value</span><br>
+                                            <strong class="${row.marketYieldPercent().signum() < 0 ? "text-danger" : "text-success"}">${row.marketYieldPercent().toPlainString()}%</strong>
+                                        </div>
+                                    @endif
+                                    @if(row.totalPerShare() != null)
+                                        <div class="ms-auto align-self-center">
+                                            <button type="button" class="btn btn-sm btn-primary costbasis-chart"
+                                                    data-symbol="${row.symbol()}"
+                                                    data-cost="${row.totalPerShare().toPlainString()}">Chart</button>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
                             <table class="table table-sm mb-0">
                                 <thead>
                                 <tr>
@@ -196,6 +249,20 @@
     </div>
 </section>
 
+<div class="modal fade" id="costBasisChartModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Chart</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="min-height: 470px;">
+                <div id="costBasisChart"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
     $( document ).ready(function() {
         const usd = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
@@ -242,6 +309,71 @@
             } else {
                 row.child(document.getElementById(this.dataset.detail).innerHTML).show();
             }
+        });
+
+        const modalElement = document.getElementById('costBasisChartModal');
+        const chartElement = document.getElementById('costBasisChart');
+        let chart = null;
+        let selected = null;
+
+        const drawChart = async function () {
+            const symbol = selected.symbol;
+            const cost = Number(selected.cost);
+            chartElement.textContent = 'Loading...';
+            try {
+                const response = await fetch('/costbasis/bars/' + encodeURIComponent(symbol));
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+                const bars = await response.json();
+                if (symbol !== selected.symbol) {
+                    return;
+                }
+                if (!bars.length) {
+                    chartElement.textContent = 'No price history for ' + symbol;
+                    return;
+                }
+                // The axis must reach the cost basis even when the price never traded there
+                const low = Math.min(cost, ...bars.map(bar => bar.l));
+                const high = Math.max(cost, ...bars.map(bar => bar.h));
+                const margin = (high - low) * 0.05;
+                chartElement.textContent = '';
+                chart = new ApexCharts(chartElement, {
+                    chart: {type: 'candlestick', height: 450, animations: {enabled: false}, background: 'transparent'},
+                    theme: {mode: document.documentElement.getAttribute('data-theme') || 'light'},
+                    series: [{name: symbol, data: bars.map(bar => ({x: new Date(bar.t).getTime(), y: [bar.o, bar.h, bar.l, bar.c]}))}],
+                    xaxis: {type: 'datetime'},
+                    yaxis: {min: low - margin, max: high + margin, labels: {formatter: value => usd.format(value)}},
+                    annotations: {
+                        yaxis: [{
+                            y: cost,
+                            borderColor: '#4154f1',
+                            borderWidth: 2,
+                            strokeDashArray: 0,
+                            label: {text: 'Cost basis ' + usd.format(cost), style: {color: '#fff', background: '#4154f1'}}
+                        }]
+                    }
+                });
+                await chart.render();
+            } catch (error) {
+                console.error('Cost basis chart failed', error);
+                chartElement.textContent = 'Could not load the price history for ' + symbol;
+            }
+        };
+
+        $('#datatableCostBasis tbody').on('click', '.costbasis-chart', function () {
+            selected = {symbol: this.dataset.symbol, cost: this.dataset.cost};
+            modalElement.querySelector('.modal-title').textContent = selected.symbol + ' - daily, 1 year';
+            bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        });
+        // ApexCharts needs the visible width, so draw only after the modal is shown
+        modalElement.addEventListener('shown.bs.modal', drawChart);
+        modalElement.addEventListener('hidden.bs.modal', function () {
+            if (chart) {
+                chart.destroy();
+                chart = null;
+            }
+            chartElement.textContent = '';
         });
 
         totalSeconds = 0;
