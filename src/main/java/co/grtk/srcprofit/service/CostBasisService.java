@@ -489,7 +489,7 @@ public class CostBasisService {
                 o -> decimal(o.getTradePrice()), BigDecimal::add));
     }
 
-    private static BigDecimal premiumOf(Set<Long> conids, List<OptionEntity> options) {
+    static BigDecimal premiumOf(Set<Long> conids, List<OptionEntity> options) {
         return options.stream()
                 .filter(o -> conids.contains(o.getConid()))
                 .map(o -> decimal(o.getTradePrice()))
@@ -499,7 +499,7 @@ public class CostBasisService {
     /**
      * Puts that were assigned: closed for zero cash on the day the shares were bought at the strike.
      */
-    private static Set<Long> assignedPutIds(List<OptionEntity> options, List<StockTradeEntity> trades) {
+    static Set<Long> assignedPutIds(List<OptionEntity> options, List<StockTradeEntity> trades) {
         return options.stream()
                 .filter(o -> o.getStatus() == OptionStatus.CLOSED && o.getType() == OptionType.PUT)
                 .filter(o -> o.getTradePrice() == 0 && o.getPositionValue() != null)
@@ -516,7 +516,7 @@ public class CostBasisService {
      *
      * @return null if the known trades do not add up to the held quantity (older purchase, split etc.)
      */
-    private static BigDecimal fifoCost(List<StockTradeEntity> trades, BigDecimal held) {
+    static BigDecimal fifoCost(List<StockTradeEntity> trades, BigDecimal held) {
         record Lot(BigDecimal quantity, BigDecimal cost) {}
         Deque<Lot> lots = new ArrayDeque<>();
         // Same day: buys before sells

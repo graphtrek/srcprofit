@@ -1,6 +1,7 @@
 package co.grtk.srcprofit.dto;
 
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -32,6 +33,8 @@ public class InstrumentDto {
     private Double unRealizedProfitOrLoss;
     private Double collectedPremium;
     private LocalDate earningDate;
+    private BigDecimal stockRealizedProfitOrLoss;
+    private BigDecimal stockUnRealizedProfitOrLoss;
 
     private String alpacaExchange;
 
@@ -133,6 +136,22 @@ public class InstrumentDto {
 
     public void setCollectedPremium(Double collectedPremium) {
         this.collectedPremium = collectedPremium;
+    }
+
+    public BigDecimal getStockRealizedProfitOrLoss() {
+        return stockRealizedProfitOrLoss;
+    }
+
+    public void setStockRealizedProfitOrLoss(BigDecimal stockRealizedProfitOrLoss) {
+        this.stockRealizedProfitOrLoss = stockRealizedProfitOrLoss;
+    }
+
+    public BigDecimal getStockUnRealizedProfitOrLoss() {
+        return stockUnRealizedProfitOrLoss;
+    }
+
+    public void setStockUnRealizedProfitOrLoss(BigDecimal stockUnRealizedProfitOrLoss) {
+        this.stockUnRealizedProfitOrLoss = stockUnRealizedProfitOrLoss;
     }
 
     public LocalDate getEarningDate() {

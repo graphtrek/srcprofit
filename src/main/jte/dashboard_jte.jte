@@ -177,7 +177,11 @@
                                             <h6 class="currency-usd">${positionDto.getPositionValue()}</h6>
                                             <span class="text-success small pt-1 fw-bold currency-usd">${positionDto.getCash()}</span>
                                             <span class="text-muted small pt-2 ps-1">Cash</span>
-
+                                            @if(positionDto.getCash() != null && positionDto.getPositionValue() != null)
+                                                <br>
+                                                <span class="${positionDto.getCash() < positionDto.getPositionValue() ? "text-danger" : "text-success"} small pt-1 fw-bold currency-usd">${positionDto.getCash() - positionDto.getPositionValue()}</span>
+                                                <span class="text-muted small pt-2 ps-1">Free Cash</span>
+                                            @endif
                                         </div>
                                     </div>
 
