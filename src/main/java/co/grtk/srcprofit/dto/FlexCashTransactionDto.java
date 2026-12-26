@@ -1,5 +1,6 @@
 package co.grtk.srcprofit.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class FlexCashTransactionDto {
@@ -10,6 +11,7 @@ public class FlexCashTransactionDto {
     String currency;
     String description;
     String symbol;
+    Double fxRateToBase;
 
     public String getReportDateStr() {
         return reportDate != null ? reportDate.toString() : "";
@@ -17,6 +19,25 @@ public class FlexCashTransactionDto {
 
     public String getAmountFormatted() {
         return amount != null ? String.format("%,.2f", amount) : "";
+    }
+
+    /** Amount in USD, the base currency; null if a foreign currency item has no rate. */
+    public BigDecimal getAmountUsd() {
+        if (amount == null) {
+            return null;
+        }
+        if ("USD".equals(currency)) {
+            return BigDecimal.valueOf(amount);
+        }
+        return fxRateToBase == null ? null : BigDecimal.valueOf(amount).multiply(BigDecimal.valueOf(fxRateToBase));
+    }
+
+    public Double getFxRateToBase() {
+        return fxRateToBase;
+    }
+
+    public void setFxRateToBase(Double fxRateToBase) {
+        this.fxRateToBase = fxRateToBase;
     }
 
     public Long getId() {
