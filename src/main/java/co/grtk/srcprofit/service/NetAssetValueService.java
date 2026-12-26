@@ -2,8 +2,10 @@ package co.grtk.srcprofit.service;
 
 import co.grtk.srcprofit.dto.CashFlowDto;
 import co.grtk.srcprofit.dto.ChartDataDto;
+import co.grtk.srcprofit.dto.CostBasisPeriod;
 import co.grtk.srcprofit.dto.NetAssetValueDto;
 import co.grtk.srcprofit.dto.PositionDto;
+import co.grtk.srcprofit.dto.PeriodResultDto;
 import co.grtk.srcprofit.entity.FlexCashTransactionEntity;
 import co.grtk.srcprofit.entity.NetAssetValueEntity;
 import co.grtk.srcprofit.mapper.Interval;
@@ -164,6 +166,47 @@ public class NetAssetValueService {
             return amount;
         }
         return c.getFxRateToBase() == null ? null : amount.multiply(BigDecimal.valueOf(c.getFxRateToBase()));
+    }
+
+    /**
+     * Result of a period ending at the latest report: from the last value before the period (or the first
+     * known one) to the latest value, less deposits and withdrawals.
+     *
+     * @return null if there is no report or a deposit has no FX rate
+     */
+    public PeriodResultDto periodResult(CostBasisPeriod period) {
+        NetAssetValueEntity end = netAssetValueRepository.findTopByOrderByReportDateDesc();
+        if (end == null || end.getTotal() == null) {
+            return null;
+        }
+        LocalDate from = period.start(end.getReportDate());
+        NetAssetValueEntity start = from == null ? null
+                : netAssetValueRepository.findTopByReportDateBeforeOrderByReportDateDesc(from);
+        if (start == null) {
+            start = netAssetValueRepository.findTopByOrderByReportDateAsc();
+        }
+        if (start == null || start.getTotal() == null) {
+            return null;
+        }
+
+        BigDecimal deposits = BigDecimal.ZERO;
+        for (FlexCashTransactionEntity c : flexCashTransactionRepository.findAll()) {
+            LocalDate date = c.getReportDate();
+            if (date == null || c.getAmount() == null || !isDeposit(c)
+                    || !date.isAfter(start.getReportDate()) || date.isAfter(end.getReportDate())) {
+                continue;
+            }
+            BigDecimal amount = toUsd(c);
+            if (amount == null) {
+                return null;
+            }
+            deposits = deposits.add(amount);
+        }
+
+        BigDecimal startValue = money(BigDecimal.valueOf(start.getTotal()));
+        BigDecimal endValue = money(BigDecimal.valueOf(end.getTotal()));
+        return new PeriodResultDto(start.getReportDate(), startValue, end.getReportDate(), endValue,
+                money(deposits), money(endValue.subtract(startValue).subtract(deposits)));
     }
 
     /**

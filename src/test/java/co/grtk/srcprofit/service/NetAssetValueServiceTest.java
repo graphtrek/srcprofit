@@ -3,7 +3,9 @@ package co.grtk.srcprofit.service;
 import co.grtk.srcprofit.config.ObjectMapperConfig;
 import co.grtk.srcprofit.dto.CashFlowDto;
 import co.grtk.srcprofit.dto.ChartDataDto;
+import co.grtk.srcprofit.dto.CostBasisPeriod;
 import co.grtk.srcprofit.dto.NetAssetValueDto;
+import co.grtk.srcprofit.dto.PeriodResultDto;
 import co.grtk.srcprofit.entity.FlexCashTransactionEntity;
 import co.grtk.srcprofit.entity.NetAssetValueEntity;
 import co.grtk.srcprofit.mapper.Interval;
@@ -27,6 +29,36 @@ class NetAssetValueServiceTest {
     private final FlexCashTransactionRepository cashRepository = mock(FlexCashTransactionRepository.class);
     private final NetAssetValueService service = new NetAssetValueService(navRepository,
             new ObjectMapperConfig().getObjectMapper(), cashRepository);
+
+    @Test
+    void periodResultIsNavChangeWithoutDeposits() {
+        LocalDate newYear = LocalDate.of(2026, 1, 1);
+        LocalDate latest = LocalDate.of(2026, 12, 25);
+        when(navRepository.findTopByOrderByReportDateDesc()).thenReturn(nav(latest, 163318));
+        when(navRepository.findTopByReportDateBeforeOrderByReportDateDesc(newYear))
+                .thenReturn(nav(newYear.minusDays(1), 157863));
+        when(cashRepository.findAll()).thenReturn(List.of(
+                deposit(LocalDate.of(2026, 6, 8), 7_100_000, "HUF", 0.00324, "CASH RECEIPTS"),
+                deposit(newYear.minusDays(1), 500, "USD", 1.0, "CASH RECEIPTS")));
+
+        PeriodResultDto result = service.periodResult(CostBasisPeriod.YTD);
+
+        assertThat(result.deposits()).isEqualByComparingTo("23004");
+        assertThat(result.result()).isEqualByComparingTo("-17549");
+        assertThat(result.startDate()).isEqualTo(newYear.minusDays(1));
+    }
+
+    @Test
+    void periodResultStartsBeforeThePeriodOrAtTheFirstReport() {
+        LocalDate latest = LocalDate.of(2026, 12, 25);
+        when(navRepository.findTopByOrderByReportDateDesc()).thenReturn(nav(latest, 2000));
+        when(navRepository.findTopByReportDateBeforeOrderByReportDateDesc(latest.minusDays(365)))
+                .thenReturn(nav(latest.minusDays(366), 1500));
+        when(navRepository.findTopByOrderByReportDateAsc()).thenReturn(nav(START, 1000));
+
+        assertThat(service.periodResult(CostBasisPeriod.YEAR).result()).isEqualByComparingTo("500");
+        assertThat(service.periodResult(CostBasisPeriod.ALL).result()).isEqualByComparingTo("1000");
+    }
 
     @Test
     void depositsAreNotProfitAndReturnsAreChained() {

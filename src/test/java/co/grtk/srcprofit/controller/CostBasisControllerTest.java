@@ -5,6 +5,7 @@ import co.grtk.srcprofit.dto.CostBasisPeriod;
 import co.grtk.srcprofit.dto.CostBasisReportDto;
 import co.grtk.srcprofit.service.AlpacaService;
 import co.grtk.srcprofit.service.CostBasisService;
+import co.grtk.srcprofit.service.NetAssetValueService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +28,8 @@ class CostBasisControllerTest {
     private CostBasisService costBasisService;
     @Mock
     private AlpacaService alpacaService;
+    @Mock
+    private NetAssetValueService netAssetValueService;
     @InjectMocks
     private CostBasisController costBasisController;
 

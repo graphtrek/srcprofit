@@ -1,6 +1,8 @@
+@import co.grtk.srcprofit.dto.CostBasisPeriod
 @import co.grtk.srcprofit.entity.OptionType
 @import co.grtk.srcprofit.entity.OptionStatus
 @import co.grtk.srcprofit.dto.PositionDto
+@import java.time.LocalDate
 @import java.util.List
 
 @param co.grtk.srcprofit.dto.PositionDto positionDto
@@ -316,6 +318,14 @@
                 <div class="card-body">
                     <h5 class="card-title">Position History <span></span></h5>
 
+                    <div id="positionHistoryPeriod" class="btn-group btn-group-sm mb-3" role="group" aria-label="Period">
+                        @for(CostBasisPeriod period : CostBasisPeriod.values())
+                            <%-- an empty data-from means the period has no start --%>
+                            <button type="button" class="btn ${period == CostBasisPeriod.ALL ? "btn-primary" : "btn-outline-primary"}"
+                                    data-from="${period.start(LocalDate.now()) == null ? "" : period.start(LocalDate.now()).toString()}">${period.label()}</button>
+                        @endfor
+                    </div>
+
                     <table id="datatablePositionHistory" class="table table-striped" style="font-size: 0.85rem;">
                         <thead>
                         <tr>
@@ -337,7 +347,7 @@
                         </thead>
                         <tbody>
                         @for(var option : optionHistory )
-                            <tr style="cursor: pointer;">
+                            <tr style="cursor: pointer;" data-conid="${option.getConid()}" data-trade-date="${option.getTradeDateString()}">
                                 <td style="color:${option.getColor()};">${option.getId()}</td>
                                 <td style="color:${option.getColor()};text-wrap: nowrap;">${option.getCode()}</td>
                                 <td class="text-uppercase">${option.getTicker()}</td>
@@ -348,15 +358,15 @@
                                 <td class="currency-usd">${option.getPositionValue()}</td>
                                 <td class="currency-usd">${option.getBreakEven()}</td>
                                 <td class="currency-usd">${option.getMarketValue()}</td>
-                                <td class="currency-usd">${option.getTradePrice()}</td>
+                                <td class="currency-usd" data-value="${option.getTradePrice()}">${option.getTradePrice()}</td>
 
-                                <td class="currency-usd">${option.getRealizedProfitOrLoss()}</td>
+                                <td class="currency-usd" data-value="${option.getRealizedProfitOrLoss()}">${option.getRealizedProfitOrLoss()}</td>
                                 @if(option.getQuantity() < 0)
                                     <td>${option.getType()} SELL</td>
                                 @else
                                     <td>${option.getType()} BUY</td>
                                 @endif
-                                @if(option.getTradePrice() == 0 && option.getRealizedProfitOrLoss() == 0)
+                                @if(option.getAssigned())
                                     <td class="badge" style="background-color: #6ea8fe;">ASSIGNED</td>
                                 @elseif(OptionStatus.PENDING.equals(option.getStatus()))
                                     <td class="badge bg-warning">${option.getStatus()}</td>
@@ -368,6 +378,24 @@
                             </tr>
                         @endfor
                         </tbody>
+                        <tfoot>
+                        <tr>
+                            <th></th>
+                            <th></th>
+                            <th class="text-end">Total:</th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                        </tr>
+                        </tfoot>
                     </table>
 
                 </div>
@@ -482,6 +510,21 @@
                 perPageSelect: [5, 10, 15, ["All", -1]],
                 columnDefs: [{target: 1, visible: false, searchable: false}], // code hidden
                 order: [[groupColumnHistory, 'desc'], [2, 'asc']], // TradeDate desc, Symbol asc
+                footerCallback: function () {
+                    var api = this.api();
+                    var usd = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
+
+                    // Price, P&L: sum the unrounded values of all rows in the selected period
+                    [10, 11].forEach(function (column) {
+                        var total = api.cells(null, column, {search: 'applied'})
+                            .nodes()
+                            .toArray()
+                            .reduce(function (sum, cell) {
+                                return sum + Number(cell.dataset.value || 0);
+                            }, 0);
+                        $(api.column(column).footer()).html('<strong>' + usd.format(total) + '</strong>');
+                    });
+                },
                 drawCallback: function (settings) {
                     var api = this.api();
                     var rows = api.rows({ page: 'current' }).nodes();
@@ -502,6 +545,26 @@
                 }
             });
 
+            // Latest trade date per contract, so a period never splits an open/close pair
+            const lastTradeDates = {};
+            tableHistory.rows().nodes().toArray().forEach(function (row) {
+                const last = lastTradeDates[row.dataset.conid];
+                if (!last || row.dataset.tradeDate > last) {
+                    lastTradeDates[row.dataset.conid] = row.dataset.tradeDate;
+                }
+            });
+
+            // Period filter, ISO dates compare as strings
+            $('#positionHistoryPeriod button').on('click', function () {
+                const from = this.dataset.from;
+                $(this).addClass('btn-primary').removeClass('btn-outline-primary')
+                    .siblings().addClass('btn-outline-primary').removeClass('btn-primary');
+                tableHistory.search.fixed('period', from
+                    ? (text, data, index) => lastTradeDates[tableHistory.row(index).node().dataset.conid] >= from
+                    : null);
+                tableHistory.draw();
+            });
+
             // Interactive group header click handler
             $('#datatablePositionHistory tbody').on('click', 'tr.group', function () {
                 var currentOrder = tableHistory.order()[0];
@@ -514,7 +577,11 @@
 
             // Keep existing row click handler - exclude group rows
             $('#datatablePositionHistory tbody').on('click', 'tr:not(.group)', function() {
-                const ticker = tableHistory.row(this).data()[2];
+                const rowData = tableHistory.row(this).data();
+                if (!rowData) {
+                    return; // "no matching records" row
+                }
+                const ticker = rowData[2];
                 console.log('GET  /getPosition/' + ticker);
                 htmx.ajax('GET', '/getPosition/' + ticker, '#main');
             });
