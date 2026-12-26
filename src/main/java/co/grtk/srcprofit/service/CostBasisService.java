@@ -1,5 +1,6 @@
 package co.grtk.srcprofit.service;
 
+import co.grtk.srcprofit.dto.CostBasisPeriod;
 import co.grtk.srcprofit.dto.CostBasisReportDto;
 import co.grtk.srcprofit.dto.CostBasisViewDto;
 import co.grtk.srcprofit.entity.FlexCashTransactionEntity;
@@ -38,6 +39,9 @@ import java.util.stream.Stream;
  *
  * Stock purchase value comes from the actual stock trades, because IBKR's cost basis of assigned
  * shares is already reduced by the put premium.
+ *
+ * A period limits which closed option contracts, closed symbols and cash items are counted. What is
+ * still held (shares and open options) is always counted with its full purchase value and premium.
  */
 @Service
 public class CostBasisService {
@@ -63,7 +67,8 @@ public class CostBasisService {
     }
 
     @Transactional(readOnly = true)
-    public CostBasisReportDto getReport() {
+    public CostBasisReportDto getReport(CostBasisPeriod period) {
+        LocalDate start = period.start(LocalDate.now());
         Map<String, List<OpenPositionEntity>> positions = openPositionRepository.findAllWithInstruments().stream()
                 .filter(p -> "STK".equals(p.getAssetClass()) || "OPT".equals(p.getAssetClass()))
                 .filter(p -> symbolOf(p) != null)
@@ -81,7 +86,10 @@ public class CostBasisService {
         List<FlexCashTransactionEntity> cash = flexCashTransactionRepository.findAll().stream()
                 .filter(c -> c.getAmount() != null && !DEPOSITS.equals(c.getType()))
                 .toList();
-        Map<String, List<FlexCashTransactionEntity>> adjustments = cash.stream()
+        List<FlexCashTransactionEntity> periodCash = cash.stream()
+                .filter(c -> isInPeriod(c.getReportDate(), start))
+                .toList();
+        Map<String, List<FlexCashTransactionEntity>> adjustments = periodCash.stream()
                 .filter(CostBasisService::isSymbolAdjustment)
                 .collect(Collectors.groupingBy(CostBasisService::symbolOf));
 
@@ -89,25 +97,24 @@ public class CostBasisService {
                 .map(e -> toRow(e.getKey(), e.getValue(),
                         options.getOrDefault(e.getKey(), List.of()),
                         stockTrades.getOrDefault(e.getKey(), List.of()),
-                        adjustments.getOrDefault(e.getKey(), List.of())));
-        LocalDate yearAgo = LocalDate.now().minusYears(1);
+                        adjustments.getOrDefault(e.getKey(), List.of()), start));
         Stream<CostBasisViewDto> closedRows = Stream.concat(options.keySet().stream(), stockTrades.keySet().stream())
                 .distinct()
                 .filter(symbol -> !positions.containsKey(symbol))
                 .filter(symbol -> {
                     LocalDate last = tradeDates(options.getOrDefault(symbol, List.of()),
                             stockTrades.getOrDefault(symbol, List.of())).max(Comparator.naturalOrder()).orElse(null);
-                    return last != null && !last.isBefore(yearAgo);
+                    return last != null && isInPeriod(last, start);
                 })
                 .map(symbol -> toClosedRow(symbol,
                         options.getOrDefault(symbol, List.of()),
                         stockTrades.getOrDefault(symbol, List.of()),
-                        adjustments.getOrDefault(symbol, List.of())));
+                        adjustments.getOrDefault(symbol, List.of()), start));
         List<CostBasisViewDto> rows = Stream.concat(openRows, closedRows)
                 .sorted(Comparator.comparing(CostBasisViewDto::symbol))
                 .toList();
 
-        BigDecimal usd = unallocatedUsd(cash);
+        BigDecimal usd = unallocatedUsd(periodCash);
         // Latest HUF rate seen in the cash report (FXRateToBase, base currency is USD)
         FlexCashTransactionEntity latestHuf = cash.stream()
                 .filter(c -> "HUF".equals(c.getCurrency()) && c.getReportDate() != null
@@ -118,7 +125,7 @@ public class CostBasisService {
                 : BigDecimal.ONE.divide(decimal(latestHuf.getFxRateToBase()), 2, RoundingMode.HALF_UP);
         BigDecimal huf = usd != null && usdHuf != null ? usd.multiply(usdHuf).setScale(0, RoundingMode.HALF_UP) : null;
 
-        return new CostBasisReportDto(rows, unallocated(cash), usd, huf, usdHuf,
+        return new CostBasisReportDto(rows, unallocated(periodCash), usd, huf, usdHuf,
                 latestHuf == null ? null : latestHuf.getReportDate());
     }
 
@@ -144,16 +151,35 @@ public class CostBasisService {
         return money(sum);
     }
 
+    private static boolean isInPeriod(LocalDate date, LocalDate start) {
+        return start == null || (date != null && !date.isBefore(start));
+    }
+
+    /** All trades of the contracts that are still open or were last traded within the period. */
+    private static List<OptionEntity> inPeriod(List<OptionEntity> options, Set<Long> openConids, LocalDate start) {
+        Set<Long> counted = options.stream()
+                .filter(o -> openConids.contains(o.getConid()) || isInPeriod(o.getTradeDate(), start))
+                .map(OptionEntity::getConid)
+                .collect(Collectors.toSet());
+        return options.stream().filter(o -> counted.contains(o.getConid())).toList();
+    }
+
     private CostBasisViewDto toRow(String symbol,
                                    List<OpenPositionEntity> positions,
-                                   List<OptionEntity> options,
+                                   List<OptionEntity> allOptions,
                                    List<StockTradeEntity> trades,
-                                   List<FlexCashTransactionEntity> cash) {
+                                   List<FlexCashTransactionEntity> cash,
+                                   LocalDate start) {
         List<CostBasisViewDto.Line> lines = new ArrayList<>();
         BigDecimal purchaseValue = BigDecimal.ZERO;
         BigDecimal shares = BigDecimal.ZERO;
         boolean ibkrFallback = false;
 
+        Set<Long> openConids = positions.stream()
+                .filter(p -> "OPT".equals(p.getAssetClass()))
+                .map(OpenPositionEntity::getConid)
+                .collect(Collectors.toSet());
+        List<OptionEntity> options = inPeriod(allOptions, openConids, start);
         Map<Long, BigDecimal> premiumByConid = options.stream()
                 .collect(Collectors.toMap(OptionEntity::getConid, o -> decimal(o.getTradePrice()), BigDecimal::add));
         BigDecimal premium = premiumByConid.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -165,9 +191,8 @@ public class CostBasisService {
             if (cost == null) {
                 ibkrFallback = true;
                 // IBKR reduces its cost basis by the premium of assigned puts: add it back to get the price paid
-                BigDecimal assignedPremium = assignedPutIds(options, trades).stream()
-                        .map(premiumByConid::get)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                // All periods: the price paid for held shares does not depend on the filter
+                BigDecimal assignedPremium = premiumOf(assignedPutIds(allOptions, trades), allOptions);
                 cost = stocks.stream().map(p -> decimal(p.getCostBasisMoney())).reduce(assignedPremium, BigDecimal::add);
             }
             purchaseValue = cost;
@@ -228,6 +253,10 @@ public class CostBasisService {
                 stockCost.subtract(premium).subtract(adjustment));
 
         LocalDate since = firstTradeDate(positions, options, trades);
+        // A filtered result is annualized over no more than the period
+        if (since != null && start != null && since.isBefore(start)) {
+            since = start;
+        }
         Integer days = since != null ? (int) Math.max(1, ChronoUnit.DAYS.between(since, LocalDate.now())) : null;
         BigDecimal totalRoi = profitOrLoss != null && purchaseValue.signum() > 0
                 ? profitOrLoss.multiply(BigDecimal.valueOf(100)).divide(purchaseValue, 1, RoundingMode.HALF_UP)
@@ -341,9 +370,15 @@ public class CostBasisService {
      * Profit is unknown (null) if the stock buys and sells do not add up to zero.
      */
     private CostBasisViewDto toClosedRow(String symbol,
-                                         List<OptionEntity> options,
-                                         List<StockTradeEntity> trades,
-                                         List<FlexCashTransactionEntity> cash) {
+                                         List<OptionEntity> allOptions,
+                                         List<StockTradeEntity> allTrades,
+                                         List<FlexCashTransactionEntity> cash,
+                                         LocalDate start) {
+        List<OptionEntity> options = inPeriod(allOptions, Set.of(), start);
+        // Stock trades are counted together, otherwise buys and sells would not add up
+        List<StockTradeEntity> trades = allTrades.stream().anyMatch(t -> isInPeriod(t.getTradeDate(), start))
+                ? allTrades
+                : List.of();
         BigDecimal paid = BigDecimal.ZERO;
         BigDecimal proceeds = BigDecimal.ZERO;
         BigDecimal netShares = BigDecimal.ZERO;
@@ -359,10 +394,7 @@ public class CostBasisService {
         // Sold shares bought before the imported history: take their cost from IBKR's result of the sale
         List<StockTradeEntity> sells = trades.stream().filter(t -> t.getQuantity().signum() < 0).toList();
         if (netShares.signum() < 0 && sells.stream().allMatch(t -> t.getRealizedPnl() != null)) {
-            BigDecimal assignedPremium = assignedPutIds(options, trades).stream()
-                    .flatMap(conid -> options.stream().filter(o -> o.getConid().equals(conid)))
-                    .map(o -> decimal(o.getTradePrice()))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal assignedPremium = premiumOf(assignedPutIds(allOptions, trades), allOptions);
             paid = sells.stream()
                     .map(t -> t.getNetCash().subtract(t.getRealizedPnl()))
                     .reduce(assignedPremium, BigDecimal::add);
@@ -438,6 +470,13 @@ public class CostBasisService {
             peak = peak.max(current);
         }
         return peak;
+    }
+
+    private static BigDecimal premiumOf(Set<Long> conids, List<OptionEntity> options) {
+        return options.stream()
+                .filter(o -> conids.contains(o.getConid()))
+                .map(o -> decimal(o.getTradePrice()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**

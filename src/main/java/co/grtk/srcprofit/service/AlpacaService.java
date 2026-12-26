@@ -1,6 +1,7 @@
 package co.grtk.srcprofit.service;
 
 import co.grtk.srcprofit.dto.AlpacaAssetDto;
+import co.grtk.srcprofit.dto.AlpacaBarsDto;
 import co.grtk.srcprofit.dto.AlpacaContractsResponseDto;
 import co.grtk.srcprofit.dto.AlpacaMarketDataDto;
 import co.grtk.srcprofit.dto.AlpacaOptionSnapshotDto;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +78,34 @@ public class AlpacaService {
         int count = (alpacaQuotesDto != null && alpacaQuotesDto.getQuotes() != null) ? alpacaQuotesDto.getQuotes().size() : 0;
         log.info("getOptionsLatestQuotes /v1beta1/options/quotes/latest returned {}", count);
         return alpacaQuotesDto;
+    }
+
+    /**
+     * Daily bars of one stock, oldest first. Uses the IEX feed, which needs no data subscription.
+     *
+     * @see <a href="https://docs.alpaca.markets/reference/stockbars">Alpaca historical bars</a>
+     */
+    public List<AlpacaBarsDto.Bar> getDailyBars(String symbol, LocalDate start) throws JsonProcessingException {
+        String json = alpacaRestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/v2/stocks/bars")
+                        .queryParam("symbols", "{symbol}")
+                        .queryParam("timeframe", "1Day")
+                        .queryParam("start", start)
+                        .queryParam("limit", 10000)
+                        .queryParam("adjustment", "split")
+                        .queryParam("feed", "iex")
+                        .build(symbol))
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(String.class);
+
+        AlpacaBarsDto response = mapper.readValue(json, AlpacaBarsDto.class);
+        List<AlpacaBarsDto.Bar> bars = response.bars() == null
+                ? List.of()
+                : response.bars().getOrDefault(symbol, List.of());
+        log.info("getDailyBars /v2/stocks/bars returned {} bars for {}", bars.size(), symbol);
+        return bars;
     }
 
     private static final java.util.regex.Pattern INVALID_SYMBOL =

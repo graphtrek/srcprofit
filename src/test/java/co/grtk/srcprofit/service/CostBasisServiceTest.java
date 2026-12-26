@@ -1,5 +1,6 @@
 package co.grtk.srcprofit.service;
 
+import co.grtk.srcprofit.dto.CostBasisPeriod;
 import co.grtk.srcprofit.dto.CostBasisReportDto;
 import co.grtk.srcprofit.dto.CostBasisViewDto;
 import co.grtk.srcprofit.entity.FlexCashTransactionEntity;
@@ -119,7 +120,7 @@ class CostBasisServiceTest {
                 cash(null, "Broker Interest Received", "USD", 3.0),
                 cash(null, "Deposits/Withdrawals", "HUF", 1000.0)));
 
-        CostBasisReportDto report = costBasisService.getReport();
+        CostBasisReportDto report = costBasisService.getReport(CostBasisPeriod.ALL);
         CostBasisViewDto row = report.rows().get(0);
 
         assertThat(row.adjustment()).isEqualByComparingTo("12.75");
@@ -137,7 +138,7 @@ class CostBasisServiceTest {
         when(flexCashTransactionRepository.findAll())
                 .thenReturn(List.of(huf, cash(null, "Other Fees", "USD", -2.5)));
 
-        CostBasisReportDto report = costBasisService.getReport();
+        CostBasisReportDto report = costBasisService.getReport(CostBasisPeriod.ALL);
 
         assertThat(report.unallocatedUsd()).isEqualByComparingTo("5");
         assertThat(report.usdHufRate()).isEqualByComparingTo("400");
@@ -158,7 +159,9 @@ class CostBasisServiceTest {
         sell.setTradeDate(LocalDate.now().minusDays(10));
         trades(buy, sell);
 
-        CostBasisViewDto row = singleRow();
+        List<CostBasisViewDto> rows = costBasisService.getReport(CostBasisPeriod.YEAR).rows();
+        assertThat(rows).hasSize(1);
+        CostBasisViewDto row = rows.get(0);
 
         assertThat(row.symbol()).isEqualTo("KSS");
         assertThat(row.openOptions()).isEqualTo("closed");
@@ -325,8 +328,59 @@ class CostBasisServiceTest {
         assertThat(singleRow().marketValue()).isEqualByComparingTo("1250");
     }
 
+    @Test
+    void incomeAndMarketValueYields() {
+        InstrumentEntity instrument = new InstrumentEntity();
+        instrument.setPrice(50.0);
+        OpenPositionEntity put = put("TMF", 5L, "-2", 38);
+        put.setUnderlyingInstrument(instrument);
+        positions(put);
+        options(option("TMF", 5L, 150.0));
+        when(flexCashTransactionRepository.findAll()).thenReturn(List.of(
+                cash("TMF", "Dividends", "USD", 40)));
+
+        CostBasisViewDto row = singleRow();
+
+        assertThat(row.income()).isEqualByComparingTo("190");
+        assertThat(row.incomeYieldPercent()).isEqualByComparingTo("2.5");
+        assertThat(row.marketYieldPercent()).isEqualByComparingTo("35.0");
+    }
+
+    @Test
+    void periodDropsOlderClosedContractsAndDividendsButKeepsTheOpenPremium() {
+        OpenPositionEntity put = put("TMF", 5L, "-1", 20);
+        put.setMarkPrice(0.0);
+        positions(put);
+        OptionEntity open = option("TMF", 5L, 100.0);
+        open.setTradeDate(LocalDate.now().minusYears(3));
+        OptionEntity closed = option("TMF", 6L, 50.0);
+        closed.setTradeDate(LocalDate.now().minusYears(2));
+        options(open, closed);
+        FlexCashTransactionEntity dividend = cash("TMF", "Dividends", "USD", 30);
+        dividend.setReportDate(LocalDate.now().minusYears(2));
+        when(flexCashTransactionRepository.findAll()).thenReturn(List.of(dividend));
+
+        CostBasisViewDto all = singleRow();
+        CostBasisViewDto year = costBasisService.getReport(CostBasisPeriod.YEAR).rows().get(0);
+
+        assertThat(all.profitOrLoss()).isEqualByComparingTo("180");
+        assertThat(year.profitOrLoss()).isEqualByComparingTo("100");
+        assertThat(year.totalRoiPercent()).isEqualByComparingTo("5.0");
+        assertThat(year.days()).isEqualTo(365);
+        assertThat(year.annualizedRoiPercent()).isEqualTo(5);
+    }
+
+    @Test
+    void periodStartDates() {
+        LocalDate today = LocalDate.of(2026, 3, 15);
+
+        assertThat(CostBasisPeriod.YEAR.start(today)).isEqualTo(LocalDate.of(2025, 3, 15));
+        assertThat(CostBasisPeriod.YTD.start(today)).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(CostBasisPeriod.ALL.start(today)).isNull();
+    }
+
     private CostBasisViewDto singleRow() {
-        List<CostBasisViewDto> rows = costBasisService.getReport().rows();
+        List<CostBasisViewDto> rows = costBasisService.getReport(CostBasisPeriod.ALL).rows();
         assertThat(rows).hasSize(1);
         return rows.get(0);
     }
