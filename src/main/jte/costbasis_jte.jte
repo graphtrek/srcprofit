@@ -54,6 +54,8 @@
                                     hx-swap="innerHTML">${option.label()}</button>
                         @endfor
                     </div>
+                    <button type="button" id="costBasisPnlChart" class="btn btn-sm btn-primary mb-3 ms-2"
+                            data-period="${period.label()}">P&amp;L chart</button>
 
                     <table id="datatableCostBasis" class="table table-striped table-sm costbasis">
                         <thead>
@@ -76,6 +78,8 @@
                         <tbody>
                         @for(CostBasisViewDto row : report.rows())
                             <tr style="cursor: pointer;" data-detail="costbasis-detail-${index}"
+                                data-symbol="${row.symbol()}"
+                                data-pnl="${row.profitOrLoss() != null ? row.profitOrLoss().toPlainString() : ""}"
                                 data-capital="${row.totalRoiPercent() != null ? row.roiCapital().toPlainString() : "0"}"
                                 data-profit="${row.totalRoiPercent() != null ? row.profitOrLoss().toPlainString() : "0"}"
                                 data-days="${row.days() != null ? row.days() : 0}">
@@ -316,7 +320,37 @@
         let chart = null;
         let selected = null;
 
+        const symbolPnl = () => table.rows({search: 'applied'}).nodes().toArray()
+            .filter(row => row.dataset.pnl !== '')
+            .map(row => ({name: row.dataset.symbol, pnl: Number(row.dataset.pnl)}))
+            .sort((a, b) => b.pnl - a.pnl);
+        const totalPnl = symbols => symbols.reduce((total, bar) => total + bar.pnl, 0);
+
+        const drawPnlChart = async function () {
+            const symbols = symbolPnl();
+            if (!symbols.length) {
+                chartElement.textContent = 'No P&L for this period';
+                return;
+            }
+            const bars = [{name: 'TOTAL', pnl: totalPnl(symbols)}, ...symbols];
+            const color = bar => bar.name === 'TOTAL' ? '#4154f1' : bar.pnl >= 0 ? '#00b746' : '#ff9f1c';
+            chartElement.textContent = '';
+            chart = new ApexCharts(chartElement, {
+                chart: {type: 'bar', height: Math.max(450, bars.length * 24 + 80), animations: {enabled: false}, background: 'transparent'},
+                theme: {mode: document.documentElement.getAttribute('data-theme') || 'light'},
+                series: [{name: 'P&L', data: bars.map(bar => ({x: bar.name, y: bar.pnl, fillColor: color(bar)}))}],
+                plotOptions: {bar: {horizontal: true, barHeight: '75%'}},
+                dataLabels: {enabled: true, formatter: value => usd.format(value)},
+                xaxis: {labels: {formatter: value => usd.format(value)}},
+                tooltip: {y: {formatter: value => usd.format(value)}}
+            });
+            await chart.render();
+        };
+
         const drawChart = async function () {
+            if (selected.pnl) {
+                return drawPnlChart();
+            }
             const symbol = selected.symbol;
             const cost = Number(selected.cost);
             chartElement.textContent = 'Loading...';
@@ -378,6 +412,12 @@
         $('#datatableCostBasis tbody').on('click', '.costbasis-chart', function () {
             selected = {symbol: this.dataset.symbol, cost: this.dataset.cost};
             modalElement.querySelector('.modal-title').textContent = selected.symbol + ' - daily, 1 year';
+            bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        });
+        document.getElementById('costBasisPnlChart').addEventListener('click', function () {
+            selected = {pnl: true};
+            modalElement.querySelector('.modal-title').textContent = 'P&L - ' + this.dataset.period
+                + ' - total ' + usd.format(totalPnl(symbolPnl()));
             bootstrap.Modal.getOrCreateInstance(modalElement).show();
         });
         // ApexCharts needs the visible width, so draw only after the modal is shown
