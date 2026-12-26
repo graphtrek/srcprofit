@@ -1,6 +1,14 @@
 @import co.grtk.srcprofit.dto.InstrumentDto
+@import co.grtk.srcprofit.dto.CostBasisPeriod
+@import co.grtk.srcprofit.dto.InstrumentPnlTotalDto
+@import java.text.NumberFormat
 @import java.util.List
+@import java.util.Locale
 @param List<InstrumentDto> instruments
+@param CostBasisPeriod period
+@param InstrumentPnlTotalDto total
+
+!{var usd = NumberFormat.getCurrencyInstance(Locale.US);}
 
 
 <div class="pagetitle">
@@ -39,7 +47,18 @@
 
 
                         <div class="card-body">
-                            <h5 class="card-title">Instruments<span></span></h5>
+                            <h5 class="card-title">Instruments<span>| ${period.label()}</span></h5>
+
+                            <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Period">
+                                @for(CostBasisPeriod option : CostBasisPeriod.values())
+                                    <button type="button" class="btn ${option == period ? "btn-primary" : "btn-outline-primary"}"
+                                            hx-indicator="#spinner"
+                                            hx-get="/instruments?period=${option.name()}"
+                                            hx-target="#main"
+                                            hx-swap="innerHTML">${option.label()}</button>
+                                @endfor
+                            </div>
+                            <div class="small text-muted mb-3">The period applies to the realized P&amp;L. Unrealized P&amp;L is the current value.</div>
 
                             <table id="datatableInstruments" class="table table-striped">
                                 <thead>
@@ -48,12 +67,10 @@
                                     <th scope="col">Ticker</th>
                                     <th scope="col">Updated</th>
                                     <th scope="col">Price$</th>
-                                    <th scope="col">Change$</th>
-                                    <th scope="col">Percent</th>
-                                    <th scope="col">RealP&L</th>
-                                    <th scope="col">UnRealP&L</th>
-                                    <th scope="col">Earning</th>
-                                    <th scope="col">EarningDay</th>
+                                    <th scope="col">Option RealP&amp;L</th>
+                                    <th scope="col">Option UnRealP&amp;L</th>
+                                    <th scope="col">Stock RealP&amp;L</th>
+                                    <th scope="col">Stock UnRealP&amp;L</th>
                                 </tr>
                                 </thead>
                                 <tbody>
@@ -73,15 +90,33 @@
 
                                         <td>${instrument.getUpdatedTimeStr()}</td>
                                         <td>${instrument.getPrice()}</td>
-                                        <td>${instrument.getChange()}</td>
-                                        <td>${instrument.getChangePercent()}</td>
-                                        <td>${instrument.getRealizedProfitOrLoss()}</td>
-                                        <td>${instrument.getUnRealizedProfitOrLoss()}</td>
-                                        <td>${instrument.getEarningDateStr()}</td>
-                                        <td>${instrument.getEarningDay()}</td>
+                                        <td>
+                                            @if(instrument.getRealizedProfitOrLoss() != null)${usd.format(instrument.getRealizedProfitOrLoss())}@endif
+                                        </td>
+                                        <td>
+                                            @if(instrument.getUnRealizedProfitOrLoss() != null)${usd.format(instrument.getUnRealizedProfitOrLoss())}@endif
+                                        </td>
+                                        <td>
+                                            @if(instrument.getStockRealizedProfitOrLoss() != null)${usd.format(instrument.getStockRealizedProfitOrLoss())}@endif
+                                        </td>
+                                        <td>
+                                            @if(instrument.getStockUnRealizedProfitOrLoss() != null)${usd.format(instrument.getStockUnRealizedProfitOrLoss())}@endif
+                                        </td>
                                     </tr>
                                 @endfor
                                 </tbody>
+                                <tfoot>
+                                <tr class="fw-bold">
+                                    <th></th>
+                                    <th>Total</th>
+                                    <th></th>
+                                    <th></th>
+                                    <th>${usd.format(total.optionRealized())}</th>
+                                    <th>${usd.format(total.optionUnrealized())}</th>
+                                    <th>${usd.format(total.stockRealized())}</th>
+                                    <th>${usd.format(total.stockUnrealized())}</th>
+                                </tr>
+                                </tfoot>
                             </table>
 
                         </div>
