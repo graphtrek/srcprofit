@@ -56,14 +56,14 @@ class CostBasisControllerTest {
 
     @Test
     void returnsDailyBarsOfTheLastYear() throws Exception {
-        AlpacaBarsDto.Bar bar = new AlpacaBarsDto.Bar("2026-01-02T05:00:00Z",
+        AlpacaBarsDto.Bar bar = new AlpacaBarsDto.Bar(LocalDate.now().minusDays(1) + "T05:00:00Z",
                 BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE, BigDecimal.TWO);
-        when(alpacaService.getDailyBars("TMF", LocalDate.now().minusYears(1))).thenReturn(List.of(bar));
+        when(alpacaService.getDailyBars("TMF", LocalDate.now().minusYears(2))).thenReturn(List.of(bar));
 
         MockMvcBuilders.standaloneSetup(costBasisController).build()
                 .perform(get("/costbasis/bars/TMF"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].t").value("2026-01-02T05:00:00Z"))
+                .andExpect(jsonPath("$[0].t").value(bar.t()))
                 .andExpect(jsonPath("$[0].h").value(10));
     }
 }

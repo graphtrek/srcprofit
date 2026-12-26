@@ -1,7 +1,8 @@
 package co.grtk.srcprofit.controller;
 
-import co.grtk.srcprofit.dto.AlpacaBarsDto;
+import co.grtk.srcprofit.dto.ChartBarDto;
 import co.grtk.srcprofit.dto.CostBasisPeriod;
+import co.grtk.srcprofit.mapper.MovingAverageMapper;
 import co.grtk.srcprofit.service.AlpacaService;
 import co.grtk.srcprofit.service.CostBasisService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -33,10 +34,12 @@ public class CostBasisController {
         return "costbasis_jte";
     }
 
-    /** Daily bars of the last year, for the cost basis chart. */
+    /** Daily bars of the last year with moving averages, for the cost basis chart. */
     @GetMapping("/costbasis/bars/{symbol}")
     @ResponseBody
-    public List<AlpacaBarsDto.Bar> bars(@PathVariable String symbol) throws JsonProcessingException {
-        return alpacaService.getDailyBars(symbol, LocalDate.now().minusYears(1));
+    public List<ChartBarDto> bars(@PathVariable String symbol) throws JsonProcessingException {
+        LocalDate from = LocalDate.now().minusYears(1);
+        // one more year of history, so that the 200 day average starts at the left edge
+        return MovingAverageMapper.toChartBars(alpacaService.getDailyBars(symbol, from.minusYears(1)), from);
     }
 }
