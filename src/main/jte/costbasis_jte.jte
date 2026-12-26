@@ -333,15 +333,29 @@
                     chartElement.textContent = 'No price history for ' + symbol;
                     return;
                 }
+                const time = bar => new Date(bar.t).getTime();
+                // An average without enough history has no points and is left out
+                const averages = [
+                    {name: 'MA 50', field: 'sma50', color: '#ff9f1c'},
+                    {name: 'MA 100', field: 'sma100', color: '#9b5de5'},
+                    {name: 'MA 200', field: 'sma200', color: '#2ec4b6'}
+                ].filter(average => bars.some(bar => bar[average.field] !== null));
+                const averageValues = averages.flatMap(average =>
+                    bars.map(bar => bar[average.field]).filter(value => value !== null));
                 // The axis must reach the cost basis even when the price never traded there
-                const low = Math.min(cost, ...bars.map(bar => bar.l));
-                const high = Math.max(cost, ...bars.map(bar => bar.h));
+                const low = Math.min(cost, ...bars.map(bar => bar.l), ...averageValues);
+                const high = Math.max(cost, ...bars.map(bar => bar.h), ...averageValues);
                 const margin = (high - low) * 0.05;
                 chartElement.textContent = '';
                 chart = new ApexCharts(chartElement, {
-                    chart: {type: 'candlestick', height: 450, animations: {enabled: false}, background: 'transparent'},
+                    chart: {type: 'line', height: 450, animations: {enabled: false}, background: 'transparent'},
                     theme: {mode: document.documentElement.getAttribute('data-theme') || 'light'},
-                    series: [{name: symbol, data: bars.map(bar => ({x: new Date(bar.t).getTime(), y: [bar.o, bar.h, bar.l, bar.c]}))}],
+                    series: [
+                        {name: symbol, type: 'candlestick', data: bars.map(bar => ({x: time(bar), y: [bar.o, bar.h, bar.l, bar.c]}))},
+                        ...averages.map(average => ({name: average.name, type: 'line', data: bars.map(bar => ({x: time(bar), y: bar[average.field]}))}))
+                    ],
+                    colors: ['#00b746', ...averages.map(average => average.color)],
+                    stroke: {width: [1, ...averages.map(() => 2)]},
                     xaxis: {type: 'datetime'},
                     yaxis: {min: low - margin, max: high + margin, labels: {formatter: value => usd.format(value)}},
                     annotations: {
