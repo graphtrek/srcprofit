@@ -197,6 +197,8 @@ class CostBasisServiceTest {
         assertThat(row.symbol()).isEqualTo("KSS");
         assertThat(row.openOptions()).isEqualTo("closed");
         assertThat(row.profitOrLoss()).isEqualByComparingTo("220");
+        assertThat(row.stockPnl()).isEqualByComparingTo("100");
+        assertThat(row.optionPnl()).isEqualByComparingTo("120");
         assertThat(row.totalRoiPercent()).isEqualByComparingTo("22.0");
     }
 
@@ -325,7 +327,11 @@ class CostBasisServiceTest {
         options(option("AG", 3L, 90.0));
         trades(trade("AG", "100", "-2800", 1));
 
-        assertThat(singleRow().profitOrLoss()).isEqualByComparingTo("-760");
+        CostBasisViewDto row = singleRow();
+
+        assertThat(row.profitOrLoss()).isEqualByComparingTo("-760");
+        assertThat(row.stockPnl()).isEqualByComparingTo("-800");
+        assertThat(row.optionPnl()).isEqualByComparingTo("40");
     }
 
     @Test

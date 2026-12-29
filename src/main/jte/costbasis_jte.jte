@@ -94,6 +94,9 @@
                             <tr style="cursor: pointer;" data-detail="costbasis-detail-${index}"
                                 data-symbol="${row.symbol()}"
                                 data-pnl="${row.profitOrLoss() != null ? row.profitOrLoss().toPlainString() : ""}"
+                                data-stock="${row.stockPnl() != null ? row.stockPnl().toPlainString() : "0"}"
+                                data-options="${row.optionPnl() != null ? row.optionPnl().toPlainString() : "0"}"
+                                data-dividend="${row.profitOrLoss() != null ? row.adjustment().toPlainString() : "0"}"
                                 data-capital="${row.totalRoiPercent() != null ? row.roiCapital().toPlainString() : "0"}"
                                 data-profit="${row.totalRoiPercent() != null ? row.profitOrLoss().toPlainString() : "0"}"
                                 data-days="${row.days() != null ? row.days() : 0}">
@@ -277,6 +280,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body" style="min-height: 470px;">
+                <div id="costBasisChartSummary" class="d-flex flex-wrap gap-4 mb-2 d-none"></div>
                 <div id="costBasisChart"></div>
             </div>
         </div>
@@ -333,14 +337,31 @@
 
         const modalElement = document.getElementById('costBasisChartModal');
         const chartElement = document.getElementById('costBasisChart');
+        const summaryElement = document.getElementById('costBasisChartSummary');
         let chart = null;
         let selected = null;
 
         const symbolPnl = () => table.rows({search: 'applied'}).nodes().toArray()
             .filter(row => row.dataset.pnl !== '')
-            .map(row => ({name: row.dataset.symbol, pnl: Number(row.dataset.pnl)}))
+            .map(row => ({name: row.dataset.symbol, pnl: Number(row.dataset.pnl), stock: Number(row.dataset.stock),
+                options: Number(row.dataset.options), dividend: Number(row.dataset.dividend)}))
             .sort((a, b) => b.pnl - a.pnl);
-        const totalPnl = symbols => symbols.reduce((total, bar) => total + bar.pnl, 0);
+        const totalOf = (symbols, field) => symbols.reduce((total, bar) => total + bar[field], 0);
+        const pnlParts = [
+            {name: 'Stock price', field: 'stock', color: '#4154f1'},
+            {name: 'Options', field: 'options', color: '#ff9f1c'},
+            {name: 'Dividends / tax', field: 'dividend', color: '#2ec4b6'}
+        ];
+
+        const showSummary = function (symbols) {
+            const item = (label, value, color) => '<div><span style="display:inline-block;width:.7rem;height:.7rem;background:'
+                + color + '"></span> <span class="text-muted">' + label + '</span><br><strong class="'
+                + (value < 0 ? 'text-danger' : 'text-success') + '">' + usd.format(value) + '</strong></div>';
+            summaryElement.innerHTML = pnlParts
+                .map(part => item(part.name, totalOf(symbols, part.field), part.color)).join('')
+                + item('Total', totalOf(symbols, 'pnl'), 'transparent');
+            summaryElement.classList.remove('d-none');
+        };
 
         const drawPnlChart = async function () {
             const symbols = symbolPnl();
@@ -348,17 +369,26 @@
                 chartElement.textContent = 'No P&L for this period';
                 return;
             }
-            const bars = [{name: 'TOTAL', pnl: totalPnl(symbols)}, ...symbols];
-            const color = bar => bar.name === 'TOTAL' ? '#4154f1' : bar.pnl >= 0 ? '#00b746' : '#ff9f1c';
+            showSummary(symbols);
+            const total = {name: 'TOTAL'};
+            [...pnlParts.map(part => part.field), 'pnl'].forEach(field => total[field] = totalOf(symbols, field));
+            const bars = [total, ...symbols];
+            // Small segments get no label, it would not fit
+            const largest = Math.max(...bars.flatMap(bar => pnlParts.map(part => Math.abs(bar[part.field]))));
             chartElement.textContent = '';
             chart = new ApexCharts(chartElement, {
-                chart: {type: 'bar', height: Math.max(450, bars.length * 24 + 80), animations: {enabled: false}, background: 'transparent'},
+                chart: {type: 'bar', stacked: true, height: Math.max(450, bars.length * 24 + 80), animations: {enabled: false}, background: 'transparent'},
                 theme: {mode: document.documentElement.getAttribute('data-theme') || 'light'},
-                series: [{name: 'P&L', data: bars.map(bar => ({x: bar.name, y: bar.pnl, fillColor: color(bar)}))}],
+                series: pnlParts.map(part => ({name: part.name, data: bars.map(bar => bar[part.field])})),
+                colors: pnlParts.map(part => part.color),
                 plotOptions: {bar: {horizontal: true, barHeight: '75%'}},
-                dataLabels: {enabled: true, formatter: value => usd.format(value)},
-                xaxis: {labels: {formatter: value => usd.format(value)}},
-                tooltip: {y: {formatter: value => usd.format(value)}}
+                dataLabels: {enabled: true, formatter: value => Math.abs(value) >= largest * 0.08 ? usd.format(value) : ''},
+                // The net result of each bar is part of its name, the segments can have opposite signs
+                xaxis: {categories: bars.map(bar => bar.name + '  ' + usd.format(bar.pnl)),
+                    labels: {formatter: value => usd.format(value)}},
+                yaxis: {labels: {maxWidth: 220}},
+                legend: {position: 'top'},
+                tooltip: {shared: true, intersect: false, y: {formatter: value => usd.format(value)}}
             });
             await chart.render();
         };
@@ -432,8 +462,7 @@
         });
         document.getElementById('costBasisPnlChart').addEventListener('click', function () {
             selected = {pnl: true};
-            modalElement.querySelector('.modal-title').textContent = 'P&L - ' + this.dataset.period
-                + ' - total ' + usd.format(totalPnl(symbolPnl()));
+            modalElement.querySelector('.modal-title').textContent = 'P&L - ' + this.dataset.period;
             bootstrap.Modal.getOrCreateInstance(modalElement).show();
         });
         // ApexCharts needs the visible width, so draw only after the modal is shown
@@ -444,6 +473,8 @@
                 chart = null;
             }
             chartElement.textContent = '';
+            summaryElement.classList.add('d-none');
+            summaryElement.innerHTML = '';
         });
 
         totalSeconds = 0;

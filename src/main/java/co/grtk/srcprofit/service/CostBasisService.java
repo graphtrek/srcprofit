@@ -255,6 +255,11 @@ public class CostBasisService {
         BigDecimal profitOrLoss = profitOrLoss(stockQuantity, marketPrice, openOptions,
                 stockCost.subtract(premium).subtract(adjustment));
 
+        // Every open option has a mark if the P&L is known
+        BigDecimal optionPnl = profitOrLoss == null ? null : money(openOptions.stream()
+                .map(CostBasisService::optionValue)
+                .reduce(premium, BigDecimal::add));
+
         LocalDate since = firstTradeDate(positions, options, trades);
         // A filtered result is annualized over no more than the period
         if (since != null && start != null && since.isBefore(start)) {
@@ -268,7 +273,7 @@ public class CostBasisService {
 
         return new CostBasisViewDto(symbol, stockQuantity, optionSummary(openOptions), money(purchaseValue), money(premium), money(adjustment),
                 money(total), perShare,
-                marketPrice, profitOrLoss, marketValue, totalRoi, annualizedRoi, days, ibkrFallback, money(purchaseValue), lines);
+                marketPrice, profitOrLoss, marketValue, totalRoi, annualizedRoi, days, ibkrFallback, money(purchaseValue), optionPnl, lines);
     }
 
     /** Earliest known trade of the symbol, or null if there is none. */
@@ -445,7 +450,8 @@ public class CostBasisService {
 
         return new CostBasisViewDto(symbol, BigDecimal.ZERO, "closed", money(paid), money(premium),
                 money(adjustment), money(total), null, null, profitOrLoss, null, totalRoi,
-                annualizedRoiPercent(profitOrLoss, capital, days), days, false, money(capital), lines);
+                annualizedRoiPercent(profitOrLoss, capital, days), days, false, money(capital),
+                complete ? money(premium) : null, lines);
     }
 
     /**
