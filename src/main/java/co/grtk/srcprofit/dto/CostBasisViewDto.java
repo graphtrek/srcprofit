@@ -12,6 +12,9 @@ import java.util.List;
  * purchaseValue: price paid for the held shares plus the strike value still payable for short puts.
  * total = purchaseValue - premium - adjustment.
  *
+ * optionPnl: option part of profitOrLoss (premium plus the value of the open options), null if
+ * profitOrLoss is unknown.
+ *
  * roiCapital: base of the ROI. Equals purchaseValue for open rows; for closed rows it also covers
  * the cash that secured sold puts.
  */
@@ -32,8 +35,14 @@ public record CostBasisViewDto(
         Integer days,
         boolean ibkrFallback,
         BigDecimal roiCapital,
+        BigDecimal optionPnl,
         List<Line> lines
 ) {
+    /** Share price part of profitOrLoss: what is left after options and dividends, null without P&L. */
+    public BigDecimal stockPnl() {
+        return profitOrLoss == null ? null : profitOrLoss.subtract(optionPnl).subtract(adjustment);
+    }
+
     /** Collected premium plus dividends, net of tax. */
     public BigDecimal income() {
         return premium.add(adjustment);
